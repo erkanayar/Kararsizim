@@ -1,4 +1,5 @@
 from django.contrib import messages
+from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
@@ -11,7 +12,10 @@ from django.views.decorators.http import require_POST
 from .forms import PollForm
 from .models import Choice, Poll, Vote
 
+User = get_user_model()
+
 PAGE_SIZE = 10
+MAX_SEARCH_LENGTH = 100
 
 
 def _with_choices(queryset):
@@ -64,16 +68,32 @@ def _prepare(polls, user):
     return polls
 
 
-def feed(request):
-    page = Paginator(_with_choices(Poll.objects.all()), PAGE_SIZE).get_page(request.GET.get("page"))
+def _paginate(request, queryset):
+    page = Paginator(_with_choices(queryset), PAGE_SIZE).get_page(request.GET.get("page"))
     page.object_list = _prepare(page.object_list, request.user)
-    return render(request, "polls/feed.html", {"page": page})
+    return page
+
+
+def feed(request):
+    q = request.GET.get("q", "").strip()[:MAX_SEARCH_LENGTH]
+    polls = Poll.objects.filter(question__icontains=q) if q else Poll.objects.all()
+    return render(request, "polls/feed.html", {"page": _paginate(request, polls), "q": q})
+
+
+def user_polls(request, username):
+    author = get_object_or_404(User, username__iexact=username, is_active=True)
+    if author.username != username:
+        return redirect("user_polls", username=author.username)
+    page = _paginate(request, Poll.objects.filter(author=author))
+    context = {"page": page, "profile_user": author, "avatar_slot": (author.pk % 5) + 1}
+    return render(request, "polls/user.html", context)
 
 
 def poll_detail(request, pk):
     poll = get_object_or_404(_with_choices(Poll.objects.all()), pk=pk)
     poll = _prepare([poll], request.user)[0]
-    return render(request, "polls/detail.html", {"poll": poll})
+    share_url = request.build_absolute_uri(reverse("poll_detail", args=[poll.pk]))
+    return render(request, "polls/detail.html", {"poll": poll, "share_url": share_url})
 
 
 @login_required

@@ -1,22 +1,37 @@
 {% extends "base.html" %}
 {% load static %}
-{% block title %}Anketler{% endblock %}
+{% block title %}{% if q %}“{{ q }}” araması{% else %}Anketler{% endif %}{% endblock %}
 {% block content %}
+<form method="get" action="{% url 'feed' %}" class="search" role="search">
+  <label class="sr-only" for="search-q">Anketlerde ara</label>
+  <input type="search" id="search-q" name="q" value="{{ q }}" maxlength="100" placeholder="Anketlerde ara…">
+  <button type="submit" class="btn btn-small">Ara</button>
+</form>
+
+{% if q %}
+  <p class="search-summary muted">
+    “{{ q }}” için {{ page.paginator.count }} sonuç ·
+    <a href="{% url 'feed' %}">Aramayı temizle</a>
+  </p>
+{% endif %}
+
 {% for poll in page.object_list %}
   {% include "polls/_poll_card.html" with link=True %}
 {% empty %}
   <section class="panel empty">
-    <p class="empty-title">Henüz anket yok. İlk kararsızlığını sen paylaş! 🤔</p>
-    <a class="btn" href="{% url 'poll_create' %}">Anket oluştur</a>
+    {% if q %}
+      <p class="empty-title">“{{ q }}” ile eşleşen anket bulunamadı. 🔍</p>
+      <a class="btn" href="{% url 'feed' %}">Tüm anketler</a>
+    {% else %}
+      <p class="empty-title">Henüz anket yok. İlk kararsızlığını sen paylaş! 🤔</p>
+      <a class="btn" href="{% url 'poll_create' %}">Anket oluştur</a>
+    {% endif %}
   </section>
 {% endfor %}
 
-{% if page.has_other_pages %}
-  <nav class="pager" aria-label="Sayfalar">
-    {% if page.has_previous %}<a class="btn btn-soft" href="?page={{ page.previous_page_number }}">← Yeni</a>{% else %}<span></span>{% endif %}
-    <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn btn-soft" href="?page={{ page.next_page_number }}">Eski →</a>{% else %}<span></span>{% endif %}
-  </nav>
-{% endif %}
+{% include "partials/_pager.html" %}
 {% endblock %}
-{% block scripts %}<script src="{% static 'js/vote.js' %}" defer></script>{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/vote.js' %}" defer></script>
+<script src="{% static 'js/share.js' %}" defer></script>
+{% endblock %}

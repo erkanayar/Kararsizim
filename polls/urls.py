@@ -4,6 +4,7 @@ from . import views
 
 urlpatterns = [
     path("", views.feed, name="feed"),
+    path("@<str:username>/", views.user_polls, name="user_polls"),
     path("anket/yeni/", views.poll_create, name="poll_create"),
     path("anket/<int:pk>/", views.poll_detail, name="poll_detail"),
     path("anket/<int:pk>/oy/", views.vote, name="vote"),

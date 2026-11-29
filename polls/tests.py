@@ -195,6 +195,124 @@ class DeleteTests(TestCase):
         self.assertTrue(Poll.objects.exists())
 
 
+class SearchTests(TestCase):
+    def setUp(self):
+        author = make_user("yazar")
+        make_poll(author, question="Sinema mı restoran mı?")
+        make_poll(author, question="Hangi telefonu alsam?")
+
+    def questions(self, resp):
+        return [p.question for p in resp.context["page"].object_list]
+
+    def test_search_filters_by_question_case_insensitive(self):
+        resp = self.client.get(reverse("feed"), {"q": "SINEMA"})
+        self.assertEqual(self.questions(resp), ["Sinema mı restoran mı?"])
+        resp = self.client.get(reverse("feed"), {"q": "telefon"})
+        self.assertEqual(self.questions(resp), ["Hangi telefonu alsam?"])
+
+    def test_no_results_message_and_clear_link(self):
+        resp = self.client.get(reverse("feed"), {"q": "yokboyle"})
+        self.assertEqual(self.questions(resp), [])
+        self.assertContains(resp, "eşleşen anket bulunamadı")
+        self.assertContains(resp, "Aramayı temizle")
+
+    def test_blank_query_shows_everything(self):
+        resp = self.client.get(reverse("feed"), {"q": "   "})
+        self.assertEqual(len(self.questions(resp)), 2)
+
+    def test_search_does_not_match_description_or_choices(self):
+        poll = make_poll(make_user("gizli"), question="Başka bir konu hakkında?",
+                         texts=("benzersizsecenek", "diger"))
+        poll.description = "benzersizaciklama"
+        poll.save()
+        for word in ("benzersizsecenek", "benzersizaciklama"):
+            resp = self.client.get(reverse("feed"), {"q": word})
+            self.assertEqual(self.questions(resp), [], word)
+
+    def test_pagination_keeps_query(self):
+        author = make_user("cok")
+        for i in range(12):
+            make_poll(author, question=f"Ortak kelime {i}")
+        resp = self.client.get(reverse("feed"), {"q": "Ortak kelime"})
+        self.assertContains(resp, "q=Ortak%20kelime")
+        resp = self.client.get(reverse("feed"), {"q": "Ortak kelime", "page": 2})
+        self.assertEqual(len(self.questions(resp)), 2)
+
+    def test_query_is_escaped(self):
+        resp = self.client.get(reverse("feed"), {"q": "<script>x</script>"})
+        self.assertNotContains(resp, "<script>x</script>")
+
+
+class UserPageTests(TestCase):
+    def setUp(self):
+        self.ayse = make_user("Ayse.K", "ayse-gizli@example.com")
+        self.can = make_user("can_x", "can-gizli@example.com")
+        make_poll(self.ayse, question="Ayşe'nin anketi?")
+        make_poll(self.can, question="Can'ın anketi?")
+
+    def test_lists_only_that_users_polls(self):
+        resp = self.client.get(reverse("user_polls", args=["Ayse.K"]))
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual([p.question for p in resp.context["page"].object_list],
+                         ["Ayşe'nin anketi?"])
+        self.assertContains(resp, "@Ayse.K")
+
+    def test_username_lookup_redirects_to_canonical_case(self):
+        resp = self.client.get(reverse("user_polls", args=["ayse.k"]))
+        self.assertRedirects(resp, reverse("user_polls", args=["Ayse.K"]))
+
+    def test_unknown_user_is_404(self):
+        self.assertEqual(self.client.get("/@yok_boyle_biri/").status_code, 404)
+
+    def test_user_without_polls(self):
+        make_user("bos")
+        self.assertContains(self.client.get("/@bos/"), "henüz anket açmamış")
+
+    def test_never_exposes_email(self):
+        resp = self.client.get(reverse("user_polls", args=["Ayse.K"]))
+        self.assertNotContains(resp, "@example.com")
+
+    def test_author_name_links_to_profile(self):
+        resp = self.client.get(reverse("feed"))
+        self.assertContains(resp, 'href="/@Ayse.K/"')
+
+    def test_user_page_pagination(self):
+        for i in range(11):
+            make_poll(self.ayse, question=f"Ayşe soru {i}")
+        resp = self.client.get(reverse("user_polls", args=["Ayse.K"]), {"page": 2})
+        self.assertEqual(len(resp.context["page"].object_list), 2)
+
+
+class ShareTests(TestCase):
+    def setUp(self):
+        self.author = make_user("yazar", "yazar-gizli@example.com")
+        self.poll = make_poll(self.author, question='Tırnaklı "soru" mu?')
+        self.url = reverse("poll_detail", args=[self.poll.pk])
+
+    def test_share_button_present_but_hidden_by_default(self):
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'class="share-btn"')
+        self.assertContains(resp, f'data-share-path="{self.url}"')
+        self.assertContains(resp, " hidden>")
+
+    def test_open_graph_tags(self):
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'property="og:title"')
+        self.assertContains(resp, "&quot;soru&quot;")  # attribute is escaped
+        self.assertContains(resp, f'content="http://testserver{self.url}"')
+        self.assertContains(resp, "Sinema · Restoran")  # choices, no vote numbers
+
+    def test_open_graph_has_no_votes_or_email(self):
+        voter = make_user("oyuncu", "oyuncu-gizli@example.com")
+        Vote.objects.create(user=voter, poll=self.poll, choice=self.poll.choices.first())
+        resp = self.client.get(self.url)
+        og = [line for line in resp.content.decode().splitlines() if "og:" in line]
+        self.assertTrue(og)
+        for line in og:
+            self.assertNotIn("%", line)
+            self.assertNotIn("@example.com", line)
+
+
 class PrivacyTests(TestCase):
     def test_emails_never_in_html_or_json(self):
         author = make_user("yazar", "gizli-yazar@example.com")

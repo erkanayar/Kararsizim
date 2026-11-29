@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}@{{ profile_user.username }}{% endblock %}
+{% block content %}
+<header class="profile-head">
+  <span class="avatar avatar-lg avatar-{{ avatar_slot }}" aria-hidden="true">{{ profile_user.username|first|upper }}</span>
+  <div>
+    <h1>@{{ profile_user.username }}</h1>
+    <p class="muted">{{ page.paginator.count }} anket</p>
+  </div>
+</header>
+
+{% for poll in page.object_list %}
+  {% include "polls/_poll_card.html" with link=True %}
+{% empty %}
+  <section class="panel empty">
+    <p class="empty-title">@{{ profile_user.username }} henüz anket açmamış.</p>
+    <a class="btn" href="{% url 'feed' %}">Tüm anketler</a>
+  </section>
+{% endfor %}
+
+{% include "partials/_pager.html" %}
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'js/vote.js' %}" defer></script>
+<script src="{% static 'js/share.js' %}" defer></script>
+{% endblock %}

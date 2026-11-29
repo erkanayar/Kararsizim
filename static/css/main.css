@@ -177,6 +177,33 @@ small { display: block; }
 }
 .poll-error { color: var(--danger-text); font-weight: 700; margin: .5rem 0 0; }
 
+.poll-author { color: inherit; text-decoration: none; }
+.poll-author:hover { color: var(--primary-dark); text-decoration: underline; }
+
+.share-btn {
+  border: 0; background: none; cursor: pointer; font: inherit; font-weight: 700;
+  color: var(--primary-dark); padding: 0;
+}
+.share-btn:hover { text-decoration: underline; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
+}
+.search { display: flex; gap: .5rem; margin-bottom: 1rem; }
+.search input[type=search] {
+  flex: 1; min-width: 0; font: inherit; color: var(--text);
+  padding: .6rem 1rem; border: 2px solid var(--primary-soft);
+  border-radius: 999px; background: var(--surface);
+}
+.search input[type=search]:focus { border-color: var(--primary); outline: none; box-shadow: 0 0 0 3px var(--primary-soft); }
+.search-summary { margin: 0 0 1rem; font-size: .9rem; }
+
+.profile-head { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; }
+.profile-head h1 { margin: 0; font-size: 1.4rem; overflow-wrap: anywhere; }
+.profile-head p { margin: 0; }
+.avatar-lg { width: 3.5rem; height: 3.5rem; font-size: 1.4rem; }
+
 .empty { text-align: center; }
 .empty-title { font-size: 1.2rem; font-weight: 700; }
 .back { font-weight: 700; text-decoration: none; }

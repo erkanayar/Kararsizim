@@ -21,7 +21,7 @@ No linter is configured. `.env` (gitignored, copy from `.env.example`) is loaded
 ## Working rules (from the plan)
 
 - Work one phase at a time; present a short plan and get approval before starting a phase; stay inside its scope.
-- No new dependencies without stating the reason first (only Django, dj-database-url, psycopg[binary], python-dotenv).
+- No new dependencies without stating the reason first (only Django, dj-database-url, psycopg[binary], python-dotenv). Dependencies are listed twice and must stay in sync: `requirements.txt` (local) and `pyproject.toml` (Vercel ignores `requirements.txt` when `pyproject.toml` exists).
 - Code, comments and identifiers in English; **all user-facing text in Turkish** (`LANGUAGE_CODE="tr"`, messages via Django `messages`).
 - Business rules are enforced server-side; JS is progressive enhancement only.
 

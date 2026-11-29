@@ -1,5 +1,6 @@
 """Django settings for Kararsizim."""
 import os
+import sys
 from pathlib import Path
 
 import dj_database_url
@@ -70,7 +71,8 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # Database: Supabase Postgres (transaction pooler) if DATABASE_URL is set,
 # otherwise SQLite for local development.
-if os.environ.get("DATABASE_URL"):
+# `manage.py test` always uses SQLite so tests never touch the remote database.
+if os.environ.get("DATABASE_URL") and "test" not in sys.argv[1:2]:
     DATABASES = {"default": dj_database_url.config(conn_max_age=0, ssl_require=not DEBUG)}
     # Transaction pooler (port 6543) does not support server-side cursors.
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True

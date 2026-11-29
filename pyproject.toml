@@ -1,4 +1,15 @@
-# Vercel only: points the Python runtime at the Django WSGI app.
-# Dependencies stay in requirements.txt.
+# Used by Vercel: when this file exists Vercel installs dependencies from here
+# and ignores requirements.txt. Keep the list below in sync with requirements.txt.
+[project]
+name = "kararsizim"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "Django>=6.1,<7",
+    "dj-database-url",
+    "psycopg[binary]",
+    "python-dotenv",
+]
+
 [tool.vercel]
 entrypoint = "config.wsgi:application"

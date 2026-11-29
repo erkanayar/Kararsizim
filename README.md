@@ -18,6 +18,14 @@ python manage.py runserver
 
 Uygulama: <http://127.0.0.1:8000/>
 
+Elle denemek için demo hesaplar ve anketler (yalnızca yerel SQLite'ta çalışır, gerçek veritabanına yazmaz; hesap bilgileri komutun dosyasında):
+
+```powershell
+$env:DATABASE_URL=""
+python manage.py seed_demo
+```
+
+
 `.env` içinde `DATABASE_URL` tanımlı değilse yerelde `db.sqlite3` kullanılır.
 Yerel geliştirme için `.env` dosyasında `DJANGO_DEBUG=True` olmalı.
 

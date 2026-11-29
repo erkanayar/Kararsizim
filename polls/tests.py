@@ -602,6 +602,105 @@ class GuestVoteTests(TestCase):
 
 
 
+class CloseTests(TestCase):
+    def setUp(self):
+        self.author = make_user("yazar")
+        self.other = make_user("baskasi")
+        self.poll = make_poll(self.author)
+        self.url = reverse("poll_close", args=[self.poll.pk])
+        self.detail = reverse("poll_detail", args=[self.poll.pk])
+        self.json = {"headers": {"x-requested-with": "XMLHttpRequest"}}
+
+    def test_owner_closes_open_poll_and_sees_message(self):
+        self.client.force_login(self.author)
+        resp = self.client.post(self.url, follow=True)
+        self.assertRedirects(resp, self.detail)
+        self.assertContains(resp, "Anket kapatıldı")
+        self.poll.refresh_from_db()
+        self.assertTrue(self.poll.is_closed)
+        self.assertContains(resp, "Kapalı")
+
+    def test_closing_cuts_a_future_deadline_short(self):
+        self.poll.ends_at = timezone.now() + timedelta(days=5)
+        self.poll.save()
+        self.client.force_login(self.author)
+        self.client.post(self.url)
+        self.poll.refresh_from_db()
+        self.assertTrue(self.poll.is_closed)
+        self.assertLess(self.poll.ends_at, timezone.now() + timedelta(seconds=1))
+
+    def test_votes_are_rejected_after_closing_and_results_open_up(self):
+        voter = make_user("oyuncu")
+        self.client.force_login(self.author)
+        self.client.post(self.url)
+        self.client.force_login(voter)
+        resp = self.client.post(reverse("vote", args=[self.poll.pk]),
+                                {"choice": self.poll.choices.first().pk}, **self.json)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(Vote.objects.count(), 0)
+        page = self.client.get(self.detail)
+        self.assertContains(page, "result-pct")  # non-voter sees results now
+        self.assertNotContains(page, 'class="vote-form"')
+
+    def test_existing_votes_are_kept(self):
+        Vote.objects.create(user=self.other, poll=self.poll, choice=self.poll.choices.first())
+        self.client.force_login(self.author)
+        self.client.post(self.url)
+        self.assertEqual(Vote.objects.count(), 1)
+
+    def test_closing_twice_does_not_move_the_end_time(self):
+        self.client.force_login(self.author)
+        self.client.post(self.url)
+        first = Poll.objects.get(pk=self.poll.pk).ends_at
+        resp = self.client.post(self.url, follow=True)
+        self.assertContains(resp, "zaten kapalı")
+        self.assertEqual(Poll.objects.get(pk=self.poll.pk).ends_at, first)
+
+    def test_other_user_cannot_close(self):
+        self.client.force_login(self.other)
+        self.assertEqual(self.client.post(self.url).status_code, 403)
+        self.poll.refresh_from_db()
+        self.assertIsNone(self.poll.ends_at)
+
+    def test_guest_is_sent_to_login_and_get_is_not_allowed(self):
+        resp = self.client.post(self.url)
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("login"), resp.url)
+        self.client.force_login(self.author)
+        self.assertEqual(self.client.get(self.url).status_code, 405)
+        self.poll.refresh_from_db()
+        self.assertIsNone(self.poll.ends_at)
+
+    def test_unknown_poll_is_404(self):
+        self.client.force_login(self.author)
+        self.assertEqual(self.client.post(reverse("poll_close", args=[9999])).status_code, 404)
+
+    def test_button_only_for_owner_on_detail_page_of_open_poll(self):
+        label = "Anketi kapat"
+        self.client.force_login(self.author)
+        resp = self.client.get(self.detail)
+        self.assertContains(resp, label)
+        self.assertContains(resp, f'action="{self.url}"')
+        self.assertContains(resp, "geri alınamaz")  # confirmation text
+        # same footer: the close button sits next to the delete button
+        body = resp.content.decode()
+        self.assertLess(body.index(label), body.index(">Sil<"))
+        # not in the compact feed cards
+        self.assertNotContains(self.client.get(reverse("feed")), label)
+        # not for other users or guests
+        self.client.force_login(self.other)
+        self.assertNotContains(self.client.get(self.detail), label)
+        self.client.logout()
+        self.assertNotContains(self.client.get(self.detail), label)
+
+    def test_no_button_once_closed(self):
+        close_poll(self.poll)
+        self.client.force_login(self.author)
+        resp = self.client.get(self.detail)
+        self.assertNotContains(resp, "Anketi kapat")
+        self.assertContains(resp, ">Sil<")  # delete is still there
+
+
 class ThemeTests(TestCase):
     def test_every_page_ships_theme_switch_hidden_until_js_runs(self):
         user = make_user("yazar")

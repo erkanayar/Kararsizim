@@ -262,13 +262,16 @@ small { display: block; }
 .poll-foot { display: flex; align-items: center; gap: .75rem; flex-wrap: wrap; font-size: .8rem; }
 .votes-count { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text-muted); }
 .poll-foot a, .poll-foot button, .poll-foot form { position: relative; z-index: 1; }
-.poll-foot form { margin: 0 0 0 auto; }
-.share-btn, .link-danger {
+.owner-actions { display: flex; align-items: center; gap: .9rem; margin-left: auto; }
+.owner-actions form { margin: 0; }
+.share-btn, .link-danger, .link-action {
   border: 0; background: none; cursor: pointer; font: inherit; font-weight: 600; padding: 0;
 }
 .share-btn { color: var(--link); }
 .share-btn:hover { text-decoration: underline; }
 .link-danger { color: var(--danger); }
+.link-action { color: var(--link); }
+.link-action:hover { text-decoration: underline; }
 .poll-error { color: var(--danger); font-weight: 600; margin: .5rem 0 0; font-size: .875rem; }
 
 /* misc */

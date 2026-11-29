@@ -50,10 +50,18 @@
     <span class="votes-count"><span class="total-votes">{{ poll.total_votes }}</span> kişi oy verdi</span>
     <button type="button" class="share-btn" data-share-path="{% url 'poll_detail' poll.pk %}" hidden>🔗 Linki kopyala</button>
     {% if poll.is_owner %}
-      <form method="post" action="{% url 'poll_delete' poll.pk %}" data-confirm="Bu anketi silmek istediğine emin misin?">
-        {% csrf_token %}
-        <button type="submit" class="link-danger">Sil</button>
-      </form>
+      <div class="owner-actions">
+        {% if not compact and not poll.closed %}
+          <form method="post" action="{% url 'poll_close' poll.pk %}" data-confirm="Anketi kapatmak istediğine emin misin? Oy verme durur, sonuçlar herkese açılır ve bu geri alınamaz.">
+            {% csrf_token %}
+            <button type="submit" class="link-action">Anketi kapat</button>
+          </form>
+        {% endif %}
+        <form method="post" action="{% url 'poll_delete' poll.pk %}" data-confirm="Bu anketi silmek istediğine emin misin?">
+          {% csrf_token %}
+          <button type="submit" class="link-danger">Sil</button>
+        </form>
+      </div>
     {% endif %}
   </footer>
   <p class="poll-error" role="alert" hidden></p>

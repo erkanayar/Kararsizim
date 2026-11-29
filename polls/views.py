@@ -302,6 +302,22 @@ def vote(request, pk):
 
 @require_POST
 @login_required
+def poll_close(request, pk):
+    """Let the author end voting now (sets the end time to the present)."""
+    poll = get_object_or_404(Poll, pk=pk)
+    if poll.author_id != request.user.id:
+        return HttpResponseForbidden("Bu anketi kapatma yetkin yok.")
+    if poll.is_closed:
+        messages.info(request, "Bu anket zaten kapalı.")
+    else:
+        poll.ends_at = timezone.now()
+        poll.save(update_fields=["ends_at"])
+        messages.success(request, "Anket kapatıldı. Sonuçlar artık herkese açık.")
+    return redirect("poll_detail", pk=poll.pk)
+
+
+@require_POST
+@login_required
 def poll_delete(request, pk):
     poll = get_object_or_404(Poll, pk=pk)
     if poll.author_id != request.user.id:

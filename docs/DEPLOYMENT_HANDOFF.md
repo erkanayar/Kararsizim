@@ -19,12 +19,8 @@ Son güncelleme: 2026-11-29 · Son commit: `22787a7` (GitHub `erkanayar/Kararsiz
 
 ## Deployment için kalanlar (sırayla)
 
-### 1. Migration'ları Supabase'e uygula
-Supabase'de `polls.0002_poll_ends_at` ve `polls.0003_guest_votes` **uygulanmadı** (ilk migration'lar uygulandı). Yeni tablo eklemiyorlar, RLS durumu değişmez.
-
-- Bunun için `.env` içindeki `DATABASE_URL` kullanılır (yerelde zaten tanımlı, **boşaltılmamalı**):
-  `.venv\Scripts\python manage.py migrate`
-- Sonra Supabase MCP ile `list_tables` ve `get_advisors(security)` ile RLS'nin hâlâ açık olduğunu doğrula. Yeni bir tablo eklenirse o tabloda da `ENABLE ROW LEVEL SECURITY` gerekir.
+### 1. Migration'lar (bitti)
+2026-11-29'da yeni Supabase projesi `kararsizim` açıldı; `.env` artık ona bağlanıyor. Tüm migration'lar (`polls.0003_guest_votes` dahil) uygulandı ve `public` şemasındaki 13 tablonun hepsinde RLS açık, policy yok (Security Advisor yalnızca bilgi düzeyinde "RLS Enabled No Policy" diyor; beklenen durum). Yeni bir migration tablo eklerse o tabloda da `ENABLE ROW LEVEL SECURITY` gerekir; sonra `list_tables` ve `get_advisors(security)` ile doğrula.
 
 ### 2. Superuser
 Parola girmeyi gerektirdiği için **kullanıcı** çalıştırır: `.venv\Scripts\python manage.py createsuperuser`
@@ -42,7 +38,7 @@ Parola girmeyi gerektirdiği için **kullanıcı** çalıştırır: `.venv\Scrip
 | `ALLOWED_HOSTS` | `.vercel.app` |
 | `CSRF_TRUSTED_ORIGINS` | `https://*.vercel.app` |
 
-Supabase proje referansı: `lascxpcfjwxirgxksjnm` (bölge `ap-northeast-1`). Parola yalnızca kullanıcıda.
+Supabase projesi: `kararsizim`, referans `cvtopppemavsjqdonath` (bölge `ap-northeast-1`). Vercel'e girilecek `DATABASE_URL`, `.env`'deki değerin aynısıdır. Parola yalnızca kullanıcıda. Eski proje `lascxpcfjwxirgxksjnm` artık kullanılmıyor.
 
 ### 4. Bilinen sorun: statik dosyalar (çözülmedi)
 `DEBUG=False` iken Django `/static/` dosyalarını kendisi sunmaz. Yerelde bunu `runserver --insecure` ile geçici çözdük (`.claude/launch.json`); **Vercel'de bu geçerli değil.** İlk deploy'dan sonra CSS/JS'in gelip gelmediğine bak. Gelmezse iki seçenek:
@@ -52,6 +48,7 @@ Supabase proje referansı: `lascxpcfjwxirgxksjnm` (bölge `ap-northeast-1`). Par
 ### 5. Geçmiş build hataları (tekrarlanmasın)
 - `No module named 'django'`: Vercel, `pyproject.toml` varsa bağımlılıkları oradan kurar ve `requirements.txt`'i yok sayar. Artık `pyproject.toml` içinde dört bağımlılık listeli. **İki dosya senkron kalmalı.**
 - `RuntimeError: DJANGO_SECRET_KEY must be set`: ortam değişkenleri deploy'dan önce girilmemişti.
+- `[DJANGO_SETTINGS_FAILED] Failed to read Django application settings from /vercel/path0/manage.py` (2026-11-30): Vercel derlemede ayarları okurken anahtar yoksa `settings.py` hata veriyordu. Artık anahtar yoksa ayarlar yine yükleniyor, `SECRET_KEY` boş kalıyor ve Django ilk kullanımda `ImproperlyConfigured` veriyor (sabit yedek anahtar yok). Ortam değişkenleri Vercel'de yine de girilmeli.
 - `kararsizim.vercel.app` adresi **başkasına ait**; senin projenin adresi değil. Önizleme adresleri Vercel girişiyle korunur; herkese açık test için production adresini (Overview → Domains) kullan.
 
 ## Canlıda doğrulama listesi

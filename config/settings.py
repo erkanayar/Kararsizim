@@ -19,11 +19,12 @@ def env_list(name, default=""):
 DEBUG = os.environ.get("DJANGO_DEBUG", "False").lower() in ("1", "true", "yes")
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
-if not SECRET_KEY:
-    if DEBUG:
-        SECRET_KEY = "dev-only-insecure-key"
-    else:
-        raise RuntimeError("DJANGO_SECRET_KEY must be set when DEBUG is off.")
+if not SECRET_KEY and DEBUG:
+    SECRET_KEY = "dev-only-insecure-key"
+# With DEBUG off and no key, SECRET_KEY stays empty: settings still import
+# (Vercel reads them at build time, possibly without env vars), but Django
+# raises ImproperlyConfigured as soon as anything uses the key. Never fall
+# back to a fixed key in production.
 
 ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,.vercel.app")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "https://*.vercel.app")

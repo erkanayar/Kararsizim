@@ -3,5 +3,6 @@
 __pycache__/
 *.pyc
 .env
+.env.vercel
 db.sqlite3
 staticfiles/

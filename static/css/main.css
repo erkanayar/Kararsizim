@@ -274,6 +274,11 @@ small { display: block; }
 .link-action:hover { text-decoration: underline; }
 .poll-error { color: var(--danger); font-weight: 600; margin: .5rem 0 0; font-size: .875rem; }
 
+/* error pages */
+.error-page { text-align: center; margin-top: 2rem; }
+.error-code { font-size: 4rem; font-weight: 800; line-height: 1; margin: 0 0 .5rem; color: var(--link); }
+.error-actions { display: flex; justify-content: center; gap: .5rem; flex-wrap: wrap; margin-top: 1.25rem; }
+
 /* misc */
 .empty { text-align: center; }
 .empty-title { font-size: 1.1rem; font-weight: 600; }

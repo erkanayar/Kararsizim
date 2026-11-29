@@ -8,16 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   {% block meta %}{% endblock %}
-  <script>
-    /* Pick the theme before first paint: saved choice, else the system setting. */
-    try {
-      var theme = localStorage.getItem("theme");
-      if (theme !== "dark" && theme !== "light") {
-        theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
-      }
-      document.documentElement.dataset.theme = theme;
-    } catch (e) {}
-  </script>
+  {% include "partials/_theme_init.html" %}
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>

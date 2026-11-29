@@ -5,10 +5,11 @@ from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import HttpResponseForbidden, JsonResponse
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -306,7 +307,7 @@ def poll_close(request, pk):
     """Let the author end voting now (sets the end time to the present)."""
     poll = get_object_or_404(Poll, pk=pk)
     if poll.author_id != request.user.id:
-        return HttpResponseForbidden("Bu anketi kapatma yetkin yok.")
+        raise PermissionDenied
     if poll.is_closed:
         messages.info(request, "Bu anket zaten kapalı.")
     else:
@@ -321,7 +322,7 @@ def poll_close(request, pk):
 def poll_delete(request, pk):
     poll = get_object_or_404(Poll, pk=pk)
     if poll.author_id != request.user.id:
-        return HttpResponseForbidden("Bu anketi silme yetkin yok.")
+        raise PermissionDenied
     poll.delete()
     messages.success(request, "Anket silindi.")
     return redirect("feed")

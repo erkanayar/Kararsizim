@@ -91,10 +91,19 @@
       },
     })
       .then(function (res) {
-        return res.json().then(function (data) { return { status: res.status, data: data }; });
+        // Error pages (CSRF failure, server error) are HTML, not JSON.
+        return res.json().then(
+          function (data) { return { status: res.status, data: data }; },
+          function () { return { status: res.status, data: null }; }
+        );
       })
       .then(function (r) {
-        if (r.status === 409 || r.data.closed) {
+        if (r.data === null) {
+          showError(card, r.status === 403
+            ? "Sayfanın süresi doldu. Sayfayı yenileyip tekrar dene."
+            : "Sunucuda bir sorun oluştu. Lütfen biraz sonra tekrar dene.");
+          card.querySelectorAll(".option").forEach(function (b) { b.disabled = false; });
+        } else if (r.status === 409 || r.data.closed) {
           // Already voted, or the poll closed while the page was open.
           window.location.reload();
         } else if (r.data.ok) {

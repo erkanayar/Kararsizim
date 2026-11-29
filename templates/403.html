@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}Erişim yok{% endblock %}
+{% block content %}
+  {% include "partials/_error_body.html" with code="403" heading="Bu işlem için yetkin yok" text="Bu sayfayı görmeye ya da bu işlemi yapmaya iznin yok. Yalnızca anketin sahibi anketi kapatabilir veya silebilir." %}
+{% endblock %}

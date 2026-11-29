@@ -1,0 +1,5 @@
+{% extends "errors/plain.html" %}
+{% block title %}Bir şeyler ters gitti{% endblock %}
+{% block content %}
+  {% include "partials/_error_body.html" with code="500" heading="Bir şeyler ters gitti" text="Bizden kaynaklı bir sorun oluştu. Lütfen birkaç dakika sonra tekrar dene." %}
+{% endblock %}

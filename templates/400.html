@@ -1,0 +1,5 @@
+{% extends "errors/plain.html" %}
+{% block title %}Geçersiz istek{% endblock %}
+{% block content %}
+  {% include "partials/_error_body.html" with code="400" heading="İsteğin anlaşılamadı" text="Gönderilen istek geçersiz. Adresi kontrol edip tekrar dene." %}
+{% endblock %}

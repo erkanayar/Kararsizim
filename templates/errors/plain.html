@@ -1,0 +1,22 @@
+{% load static %}<!DOCTYPE html>
+{# Standalone layout for error pages that must never touch the database, the #}
+{# session or the user (400, 500, CSRF failure): no context-dependent tags here. #}
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Hata{% endblock %} · Kararsızım</title>
+  {% include "partials/_theme_init.html" %}
+  <link rel="stylesheet" href="{% static 'css/main.css' %}">
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="logo" href="{% url 'feed' %}">Kararsızım</a>
+    </div>
+  </header>
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

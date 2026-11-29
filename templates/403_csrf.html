@@ -1,0 +1,5 @@
+{% extends "errors/plain.html" %}
+{% block title %}Sayfanın süresi doldu{% endblock %}
+{% block content %}
+  {% include "partials/_error_body.html" with code="403" heading="Sayfanın süresi doldu" text="Güvenlik doğrulaması başarısız oldu. Bu genellikle sayfa uzun süre açık kaldığında ya da tarayıcı çerezleri kapalıyken olur. Anasayfaya dönüp işlemi tekrar dene." %}
+{% endblock %}

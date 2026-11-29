@@ -1,0 +1,5 @@
+{% extends "base.html" %}
+{% block title %}İşleme izin verilmiyor{% endblock %}
+{% block content %}
+  {% include "partials/_error_body.html" with code="405" heading="Bu adrese böyle ulaşılamaz" text="Bu işlem doğrudan adres çubuğundan yapılamaz. Sitedeki düğmeleri kullanmayı dene." %}
+{% endblock %}

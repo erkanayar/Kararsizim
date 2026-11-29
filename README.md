@@ -36,3 +36,34 @@ python manage.py test
 | `DATABASE_URL` | Supabase transaction pooler adresi (port 6543); boşsa SQLite |
 | `ALLOWED_HOSTS` | Virgülle ayrılmış |
 | `CSRF_TRUSTED_ORIGINS` | Virgülle ayrılmış |
+
+## Deployment (Supabase + Vercel)
+
+Supabase yalnızca yönetilen PostgreSQL olarak kullanılır (Supabase Auth yok). Migration'lar Vercel'de değil, lokalden çalıştırılır.
+
+1. **Supabase:** Proje oluştur, *Connect* bölümünden **transaction pooler** adresini (port `6543`) al.
+2. **Migration (lokalden):** Adresi yalnızca yerel `.env` dosyana `DATABASE_URL=...` olarak yaz, sonra:
+
+   ```powershell
+   python manage.py migrate
+   python manage.py createsuperuser
+   ```
+
+   Ardından `.env` içindeki `DATABASE_URL` satırını silersen ya da yorumlarsan yerel geliştirme SQLite'a döner.
+3. **Vercel:** GitHub reposunu içe aktar. Framework otomatik Django olarak algılanır (`pyproject.toml` içindeki `[tool.vercel] entrypoint` yedek olarak durur). Python sürümü `.python-version` ile 3.13'e sabitlenir.
+4. **Vercel ortam değişkenleri** (Project Settings → Environment Variables):
+
+   | Değişken | Değer |
+   |---|---|
+   | `DJANGO_SECRET_KEY` | Yeni, uzun, rastgele bir değer |
+   | `DJANGO_DEBUG` | `False` |
+   | `DATABASE_URL` | Supabase transaction pooler adresi |
+   | `ALLOWED_HOSTS` | `.vercel.app` ve varsa kendi alan adın |
+   | `CSRF_TRUSTED_ORIGINS` | `https://*.vercel.app` ve varsa `https://alanadin.com` |
+
+   Rastgele anahtar üretmek için:
+
+   ```powershell
+   python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
+   ```
+5. Deploy sonrası kayıt → anket → oy akışını canlıda dene; CSS/JS'in yüklendiğini kontrol et.

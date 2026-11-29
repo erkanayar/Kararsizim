@@ -1,0 +1,4 @@
+# Vercel only: points the Python runtime at the Django WSGI app.
+# Dependencies stay in requirements.txt.
+[tool.vercel]
+entrypoint = "config.wsgi:application"

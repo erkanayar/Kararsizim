@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-**Kararsızım**: a Turkish-language web app where logged-in users open quick polls (2–5 choices) and vote. Django 6.1 + PostgreSQL (Supabase, DB only — no Supabase Auth) + plain HTML/CSS/JS, deployed to Vercel. The full spec (data model rules, URLs, design tokens, phases) lives in [docs/KARARSIZIM_PLAN.md](docs/KARARSIZIM_PLAN.md); read it before changing behaviour. Phase 1 (local prototype) is done; Phase 2 is Supabase + Vercel deployment.
+**Kararsızım**: a Turkish-language web app where logged-in users open quick polls (2–5 choices) and vote. Django 6.1 + PostgreSQL (Supabase, DB only — no Supabase Auth) + plain HTML/CSS/JS, deployed to Vercel. The full spec (data model rules, URLs, design tokens, phases) lives in [docs/KARARSIZIM_PLAN.md](docs/KARARSIZIM_PLAN.md); read it before changing behaviour. Phases 1 and 3 are done (plus guest voting, early poll closing, dark mode, error pages); Phase 2 (Supabase + Vercel) is half done and Phase 4 has not started. **For deployment read [docs/DEPLOYMENT_HANDOFF.md](docs/DEPLOYMENT_HANDOFF.md) first.**
 
 ## Commands
 

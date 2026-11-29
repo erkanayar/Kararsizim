@@ -602,6 +602,41 @@ class GuestVoteTests(TestCase):
 
 
 
+class ThemeTests(TestCase):
+    def test_every_page_ships_theme_switch_hidden_until_js_runs(self):
+        user = make_user("yazar")
+        poll = make_poll(user)
+        pages = [reverse("feed"), reverse("login"), reverse("register"),
+                 reverse("poll_detail", args=[poll.pk]), reverse("user_polls", args=[user.username])]
+        for url in pages:
+            body = self.client.get(url).content.decode()
+            self.assertIn('id="theme-toggle"', body, url)
+            self.assertIn("theme-toggle", body)
+            self.assertIn("hidden>", body.split('id="theme-toggle"')[1][:120], url)
+            self.assertIn("js/theme.js", body, url)
+            # the inline script runs before the stylesheet, so there is no flash
+            self.assertLess(body.index("dataset.theme"), body.index("css/main.css"), url)
+
+    def test_stylesheet_defines_dark_palette_for_the_same_variables(self):
+        from pathlib import Path
+        from django.conf import settings
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "main.css").read_text(encoding="utf-8")
+        light, dark = css.split(':root[data-theme="dark"]')
+        dark_block = dark[: dark.index("}")]
+        for variable in ("--bg", "--surface", "--text", "--text-muted", "--primary",
+                         "--link", "--border-strong", "--opt-1", "--danger"):
+            self.assertIn(variable + ":", light.split("}")[0], variable)
+            self.assertIn(variable + ":", dark_block, variable)
+
+    def test_no_hard_coded_light_colours_left_in_components(self):
+        from pathlib import Path
+        from django.conf import settings
+        css = (Path(settings.BASE_DIR) / "static" / "css" / "main.css").read_text(encoding="utf-8")
+        components = css.split(':root[data-theme="dark"]')[1].split("}", 1)[1]
+        for light_colour in ("#F6F7FB", "#E2E2EA", "#DDF5EA", "#FDE4E7"):
+            self.assertNotIn(light_colour, components)
+
+
 class ClosedTabTests(TestCase):
     def test_lists_only_closed_polls_most_recently_closed_first(self):
         author = make_user("yazar")

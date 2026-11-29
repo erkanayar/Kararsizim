@@ -67,3 +67,13 @@ Supabase yalnızca yönetilen PostgreSQL olarak kullanılır (Supabase Auth yok)
    python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
    ```
 5. Deploy sonrası kayıt → anket → oy akışını canlıda dene; CSS/JS'in yüklendiğini kontrol et.
+
+### Supabase: RLS notu
+
+Supabase, `public` şemasındaki tabloları RLS kapalıysa anon anahtarıyla REST API'den açar. Bu projedeki tüm tablolarda RLS **açık ve policy yok** (anon/authenticated erişimi tamamen kapalı); Django `postgres` rolüyle bağlandığı için etkilenmez. **Yeni bir migration yeni tablo eklediğinde** o tabloda da RLS'yi aç:
+
+```sql
+ALTER TABLE "public"."<tablo_adi>" ENABLE ROW LEVEL SECURITY;
+```
+
+Kontrol için Supabase panelindeki Security Advisor'ı kullan.

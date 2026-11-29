@@ -47,9 +47,18 @@ class Choice(models.Model):
 
 
 class Vote(models.Model):
+    """A vote cast either by a logged-in user or by a guest.
+
+    Guests are identified by a random token kept in a signed cookie, so exactly
+    one of `user` / `voter_token` is set. Both identities are limited to one
+    vote per poll by database constraints.
+    """
+
     user = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="votes"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="votes",
+        null=True, blank=True,
     )
+    voter_token = models.CharField(max_length=64, null=True, blank=True)
     poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="votes")
     choice = models.ForeignKey(Choice, on_delete=models.CASCADE, related_name="votes")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -57,7 +66,19 @@ class Vote(models.Model):
     class Meta:
         constraints = [
             models.UniqueConstraint(
-                fields=["user", "poll"], name="one_vote_per_user_per_poll"
+                fields=["user", "poll"], name="one_vote_per_user_per_poll",
+                condition=models.Q(user__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["voter_token", "poll"], name="one_vote_per_guest_per_poll",
+                condition=models.Q(voter_token__isnull=False),
+            ),
+            models.CheckConstraint(
+                condition=(
+                    models.Q(user__isnull=False, voter_token__isnull=True)
+                    | models.Q(user__isnull=True, voter_token__isnull=False)
+                ),
+                name="vote_has_exactly_one_voter",
             ),
         ]
 

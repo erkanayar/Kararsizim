@@ -1,9 +1,10 @@
+import uuid
 from urllib.parse import quote, urlencode
 
 from django.contrib import messages
 from django.contrib.auth import get_user_model
+from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.contrib.auth.views import redirect_to_login
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
@@ -28,7 +29,37 @@ TAB_LABELS = {
     "oy-vermediklerim": "Oy vermediklerim",
 }
 DEFAULT_TAB = "yeni"
-LOGIN_TABS = {"oy-vermediklerim"}
+
+# Guests vote too. They are recognised by a random token in a signed cookie.
+VOTER_COOKIE = "voter"
+VOTER_SALT = "polls.voter"
+VOTER_COOKIE_MAX_AGE = 60 * 60 * 24 * 365
+
+
+def _voter_token(request):
+    """The guest token from the signed cookie, or None if absent or tampered with."""
+    return request.get_signed_cookie(
+        VOTER_COOKIE, default=None, salt=VOTER_SALT, max_age=VOTER_COOKIE_MAX_AGE
+    )
+
+
+def _own_votes_q(request):
+    """Q matching every vote this visitor cast (as user and/or as guest), or None."""
+    q = Q()
+    if request.user.is_authenticated:
+        q |= Q(user=request.user)
+    token = _voter_token(request)
+    if token:
+        q |= Q(voter_token=token)
+    return q or None
+
+
+def _remember_guest(response, token):
+    response.set_signed_cookie(
+        VOTER_COOKIE, token, salt=VOTER_SALT, max_age=VOTER_COOKIE_MAX_AGE,
+        httponly=True, samesite="Lax", secure=not settings.DEBUG,
+    )
+    return response
 
 
 def _with_choices(queryset):
@@ -61,18 +92,20 @@ def _verdict(percents, total):
     return "Kalabalık da kararsız"
 
 
-def _prepare(polls, user):
+def _prepare(polls, request):
     """Attach display data (choices, totals, vote state) to polls.
 
-    Per-choice numbers are only exposed to people who may see results:
-    guests and users who already voted. Logged-in users who have not voted
-    yet only get the option texts.
+    Per-choice numbers are only exposed to people who may see results: those
+    who already voted (as user or guest), and everyone once a poll is closed.
+    Anyone who can still vote only gets the option texts.
     """
+    user = request.user
     polls = list(polls)
     user_votes = {}
-    if user.is_authenticated and polls:
+    own_votes = _own_votes_q(request)
+    if own_votes is not None and polls:
         user_votes = dict(
-            Vote.objects.filter(user=user, poll__in=polls).values_list("poll_id", "choice_id")
+            Vote.objects.filter(own_votes, poll__in=polls).values_list("poll_id", "choice_id")
         )
     for poll in polls:
         choices = list(poll.choices.all())
@@ -83,8 +116,8 @@ def _prepare(polls, user):
         poll.has_voted = poll.id in user_votes
         poll.closed = poll.is_closed
         # Once a poll is closed nobody can vote, so results are no longer
-        # withheld from logged-in users who skipped it.
-        poll.can_vote = user.is_authenticated and not poll.has_voted and not poll.closed
+        # withheld from people who skipped it.
+        poll.can_vote = not poll.has_voted and not poll.closed
         poll.show_results = not poll.can_vote
         poll.is_owner = user.is_authenticated and poll.author_id == user.id
         poll.choice_rows = [
@@ -112,7 +145,7 @@ def _prepare(polls, user):
 
 def _paginate(request, queryset):
     page = Paginator(_with_choices(queryset), PAGE_SIZE).get_page(request.GET.get("page"))
-    page.object_list = _prepare(page.object_list, request.user)
+    page.object_list = _prepare(page.object_list, request)
     return page
 
 
@@ -131,8 +164,6 @@ def feed(request):
     tab = request.GET.get("sekme", DEFAULT_TAB)
     if tab not in TAB_LABELS:
         tab = DEFAULT_TAB
-    if tab in LOGIN_TABS and not request.user.is_authenticated:
-        return redirect_to_login(request.get_full_path())
 
     polls = Poll.objects.all()
     if q:
@@ -143,15 +174,15 @@ def feed(request):
         polls = polls.filter(ends_at__lte=timezone.now()).order_by("-ends_at")
     elif tab == "oy-vermediklerim":
         # Only polls that can still be voted on.
-        polls = polls.exclude(votes__user=request.user).filter(
-            Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now())
-        )
+        own_votes = _own_votes_q(request)
+        if own_votes is not None:
+            polls = polls.exclude(pk__in=Vote.objects.filter(own_votes).values("poll_id"))
+        polls = polls.filter(Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now()))
 
     tabs = [
         {"key": key, "label": label, "active": key == tab,
          "url": "?" + _feed_url(key, q) if _feed_url(key, q) else "?"}
         for key, label in TAB_LABELS.items()
-        if key not in LOGIN_TABS or request.user.is_authenticated
     ]
     context = {
         "page": _paginate(request, polls),
@@ -176,7 +207,7 @@ def user_polls(request, username):
 
 def poll_detail(request, pk):
     poll = get_object_or_404(_with_choices(Poll.objects.all()), pk=pk)
-    poll = _prepare([poll], request.user)[0]
+    poll = _prepare([poll], request)[0]
     share_url = request.build_absolute_uri(reverse("poll_detail", args=[poll.pk]))
     return render(request, "polls/detail.html", {"poll": poll, "share_url": share_url})
 
@@ -221,15 +252,6 @@ def vote(request, pk):
     wants_json = _wants_json(request)
     detail_url = reverse("poll_detail", args=[pk])
 
-    if not request.user.is_authenticated:
-        if wants_json:
-            return JsonResponse(
-                {"ok": False, "error": "Oy vermek için giriş yapmalısın.",
-                 "login_url": f"{reverse('login')}?next={detail_url}"},
-                status=401,
-            )
-        return redirect(f"{reverse('login')}?next={detail_url}")
-
     poll = get_object_or_404(Poll, pk=pk)
 
     def fail(message, status, **extra):
@@ -249,16 +271,33 @@ def vote(request, pk):
     if choice is None:
         return fail("Geçersiz seçenek.", 400)
 
+    # Who is voting: a logged-in user, or a guest identified by a signed-cookie token.
+    token = _voter_token(request)
+    new_guest_token = None
+    if request.user.is_authenticated:
+        # Same browser already voted here as a guest: don't let login reset that.
+        if token and Vote.objects.filter(poll=poll, voter_token=token).exists():
+            return fail("Bu ankete zaten oy verdin.", 409)
+        voter = {"user": request.user}
+    else:
+        if not token:
+            token = new_guest_token = uuid.uuid4().hex
+        voter = {"voter_token": token}
+
     try:
         with transaction.atomic():
-            Vote.objects.create(user=request.user, poll=poll, choice=choice)
+            Vote.objects.create(poll=poll, choice=choice, **voter)
     except IntegrityError:
         return fail("Bu ankete zaten oy verdin.", 409)
 
     if wants_json:
-        return JsonResponse(_results_payload(poll.pk, choice.pk))
-    messages.success(request, "Oyun alındı! ✅")
-    return redirect(detail_url)
+        response = JsonResponse(_results_payload(poll.pk, choice.pk))
+    else:
+        messages.success(request, "Oyun alındı! ✅")
+        response = redirect(detail_url)
+    if new_guest_token:
+        _remember_guest(response, new_guest_token)
+    return response
 
 
 @require_POST

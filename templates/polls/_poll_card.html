@@ -49,9 +49,6 @@
   <footer class="poll-foot">
     <span class="votes-count"><span class="total-votes">{{ poll.total_votes }}</span> kişi oy verdi</span>
     <button type="button" class="share-btn" data-share-path="{% url 'poll_detail' poll.pk %}" hidden>🔗 Linki kopyala</button>
-    {% if not compact and not user.is_authenticated and not poll.closed %}
-      <a class="login-hint" href="{% url 'login' %}?next={% url 'poll_detail' poll.pk %}">Oy vermek için giriş yap</a>
-    {% endif %}
     {% if poll.is_owner %}
       <form method="post" action="{% url 'poll_delete' poll.pk %}" data-confirm="Bu anketi silmek istediğine emin misin?">
         {% csrf_token %}

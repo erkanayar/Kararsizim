@@ -37,14 +37,11 @@ class AccessTests(TestCase):
         url = reverse("poll_create")
         self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url}")
 
-    def test_guest_vote_is_rejected(self):
-        choice = self.poll.choices.first()
-        url = reverse("vote", args=[self.poll.pk])
-        resp = self.client.post(url, {"choice": choice.pk}, headers={"accept": "application/json"})
-        self.assertEqual(resp.status_code, 401)
-        resp = self.client.post(url, {"choice": choice.pk})
-        self.assertEqual(resp.status_code, 302)
-        self.assertEqual(Vote.objects.count(), 0)
+    def test_guest_cannot_delete_or_create_polls(self):
+        self.assertEqual(self.client.post(reverse("poll_delete", args=[self.poll.pk])).status_code, 302)
+        self.assertEqual(self.client.post(reverse("poll_create"), {
+            "question": "Misafir anketi mi?", "choices": ["a", "b"]}).status_code, 302)
+        self.assertEqual(Poll.objects.count(), 1)
 
     def test_empty_feed_message(self):
         Poll.objects.all().delete()
@@ -156,10 +153,10 @@ class ResultVisibilityTests(TestCase):
         Vote.objects.create(user=self.voter, poll=self.poll, choice=self.a)
         self.url = reverse("poll_detail", args=[self.poll.pk])
 
-    def test_guest_sees_results(self):
+    def test_guest_who_has_not_voted_sees_options_not_results(self):
         resp = self.client.get(self.url)
-        self.assertContains(resp, "result-pct")
-        self.assertNotContains(resp, 'class="vote-form"')
+        self.assertContains(resp, 'class="vote-form"')
+        self.assertNotContains(resp, "result-pct")
 
     def test_logged_in_non_voter_sees_options_not_results(self):
         self.client.force_login(self.other)
@@ -271,11 +268,12 @@ class ExpiryTests(TestCase):
         self.assertContains(resp, "result-pct")
         self.assertNotContains(resp, 'class="vote-form"')
 
-    def test_closed_poll_has_no_login_hint_for_guests(self):
+    def test_closed_poll_shows_results_to_guests(self):
         close_poll(self.poll)
         resp = self.client.get(self.detail_url)
         self.assertContains(resp, "Kapalı")
-        self.assertNotContains(resp, "Oy vermek için giriş yap")
+        self.assertContains(resp, "result-pct")
+        self.assertNotContains(resp, 'class="vote-form"')
 
     def test_open_poll_with_deadline_shows_time_left(self):
         self.poll.ends_at = timezone.now() + timedelta(hours=3, minutes=30)
@@ -319,9 +317,15 @@ class FeedTabTests(TestCase):
         self.assertEqual(self.questions(resp)[1:], ["Oysuz anket", "Yeni ve sessiz anket"])
         self.assertTrue(third.pk)
 
-    def test_unvoted_tab_requires_login(self):
-        url = reverse("feed") + "?sekme=oy-vermediklerim"
-        self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url.replace('?', '%3F').replace('=', '%3D')}")
+    def test_unvoted_tab_works_for_guests(self):
+        resp = self.client.get(reverse("feed"), {"sekme": "oy-vermediklerim"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(self.questions(resp)), 2)  # both polls are open and unvoted
+        # after a guest vote that poll disappears from the tab
+        self.client.post(reverse("vote", args=[self.new.pk]),
+                         {"choice": self.new.choices.first().pk})
+        resp = self.client.get(reverse("feed"), {"sekme": "oy-vermediklerim"})
+        self.assertEqual(self.questions(resp), ["Eski ama popüler anket"])
 
     def test_unvoted_tab_excludes_voted_and_closed(self):
         closed = close_poll(make_poll(self.author, question="Kapanmış anket"))
@@ -351,13 +355,13 @@ class FeedTabTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.context["tab"], "yeni")
 
-    def test_tabs_listed_by_login_state(self):
-        resp = self.client.get(reverse("feed"))
-        self.assertContains(resp, "Popüler")
-        self.assertContains(resp, "Kapananlar")
-        self.assertNotContains(resp, "Oy vermediklerim")
-        self.client.force_login(self.me)
-        self.assertContains(self.client.get(reverse("feed")), "Oy vermediklerim")
+    def test_all_tabs_listed_for_everyone(self):
+        for login in (False, True):
+            if login:
+                self.client.force_login(self.me)
+            resp = self.client.get(reverse("feed"))
+            for label in ("Yeni", "Popüler", "Kapananlar", "Oy vermediklerim"):
+                self.assertContains(resp, label)
 
     def test_search_works_within_a_tab_and_tab_links_keep_query(self):
         resp = self.client.get(reverse("feed"), {"sekme": "populer", "q": "sessiz"})
@@ -492,6 +496,112 @@ class ShareTests(TestCase):
             self.assertNotIn("@example.com", line)
 
 
+class GuestVoteTests(TestCase):
+    def setUp(self):
+        self.author = make_user("yazar")
+        self.poll = make_poll(self.author)
+        self.a, self.b = self.poll.choices.all()
+        self.url = reverse("vote", args=[self.poll.pk])
+        self.detail = reverse("poll_detail", args=[self.poll.pk])
+        self.json = {"headers": {"x-requested-with": "XMLHttpRequest"}}
+
+    def test_guest_can_vote_and_gets_a_signed_cookie(self):
+        resp = self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json()["total_votes"], 1)
+        vote = Vote.objects.get()
+        self.assertIsNone(vote.user)
+        self.assertTrue(vote.voter_token)
+        cookie = resp.cookies["voter"]
+        self.assertTrue(cookie["httponly"])
+        self.assertEqual(cookie["samesite"], "Lax")
+        self.assertNotEqual(cookie.value, vote.voter_token)  # signed, not the raw token
+
+    def test_guest_cannot_vote_twice_on_same_poll(self):
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(Vote.objects.count(), 1)
+
+    def test_guest_can_vote_on_different_polls(self):
+        other = make_poll(self.author, question="Başka bir anket?")
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        resp = self.client.post(reverse("vote", args=[other.pk]),
+                                {"choice": other.choices.first().pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Vote.objects.count(), 2)
+        self.assertEqual(Vote.objects.values("voter_token").distinct().count(), 1)
+
+    def test_guest_sees_results_after_voting_and_options_before(self):
+        self.assertContains(self.client.get(self.detail), 'class="vote-form"')
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        resp = self.client.get(self.detail)
+        self.assertContains(resp, "result-pct")
+        self.assertContains(resp, "is-chosen")
+        self.assertNotContains(resp, 'class="vote-form"')
+
+    def test_other_guest_is_independent(self):
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.client.cookies.clear()
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Vote.objects.count(), 2)
+
+    def test_tampered_cookie_is_ignored(self):
+        self.client.cookies["voter"] = "deadbeef:forged"
+        resp = self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+        self.assertNotIn("forged", Vote.objects.get().voter_token)
+        self.assertIn("voter", resp.cookies)  # a fresh valid cookie is issued
+
+    def test_form_post_redirects_and_sets_cookie(self):
+        resp = self.client.post(self.url, {"choice": self.a.pk})
+        self.assertRedirects(resp, self.detail)
+        self.assertIn("voter", resp.cookies)
+
+    def test_guest_vote_validates_choice_and_closed_poll(self):
+        other = make_poll(self.author, question="Başka bir anket?")
+        resp = self.client.post(self.url, {"choice": other.choices.first().pk}, **self.json)
+        self.assertEqual(resp.status_code, 400)
+        close_poll(self.poll)
+        resp = self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.assertEqual(resp.status_code, 403)
+        self.assertEqual(Vote.objects.count(), 0)
+
+    def test_logging_in_does_not_reset_a_guest_vote(self):
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        user = make_user("sonradan_uye")
+        self.client.force_login(user)  # same browser, cookie kept
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(Vote.objects.count(), 1)
+        # the page also treats the poll as already voted
+        self.assertContains(self.client.get(self.detail), "result-pct")
+
+    def test_database_enforces_guest_and_identity_rules(self):
+        Vote.objects.create(voter_token="t" * 32, poll=self.poll, choice=self.a)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Vote.objects.create(voter_token="t" * 32, poll=self.poll, choice=self.b)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Vote.objects.create(poll=self.poll, choice=self.a)  # neither user nor token
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Vote.objects.create(user=self.author, voter_token="x" * 32,
+                                poll=self.poll, choice=self.a)  # both
+
+    def test_guest_and_user_votes_are_counted_together(self):
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.client.cookies.clear()
+        self.client.force_login(make_user("oyuncu"))
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.json()["total_votes"], 2)
+
+    def test_guest_still_cannot_create_polls(self):
+        resp = self.client.get(reverse("poll_create"))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(reverse("login"), resp.url)
+
+
+
 class ClosedTabTests(TestCase):
     def test_lists_only_closed_polls_most_recently_closed_first(self):
         author = make_user("yazar")
@@ -520,7 +630,8 @@ class ResultBarTests(TestCase):
         for i, choice in enumerate((a, a, a, a, b)):
             Vote.objects.create(user=make_user(f"oy{i}"), poll=self.poll, choice=choice)
 
-    def test_guest_sees_stack_bar_verdict_and_count(self):
+    def test_voter_sees_stack_bar_verdict_and_count(self):
+        self.client.force_login(User.objects.get(username="oy0"))  # voted for the leader
         resp = self.client.get(reverse("feed"))
         self.assertContains(resp, 'class="stack"')
         self.assertContains(resp, "Sinema %80, Restoran %20, Ev %0")
@@ -551,6 +662,7 @@ class ResultBarTests(TestCase):
         self.assertEqual(resp.json()["verdict"], "Karar net")
 
     def test_detail_page_still_lists_full_rows(self):
+        self.client.force_login(User.objects.get(username="oy0"))
         resp = self.client.get(reverse("poll_detail", args=[self.poll.pk]))
         self.assertContains(resp, "result-pct")
         self.assertContains(resp, "Karar net")

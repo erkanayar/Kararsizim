@@ -54,8 +54,9 @@ a { color: var(--primary); }
   border-bottom: 1px solid var(--border);
   position: sticky; top: 0; z-index: 10;
 }
+/* full width: logo at the left edge, menu at the right edge */
 .topbar-inner {
-  max-width: 720px; margin: 0 auto; padding: .7rem 1rem;
+  width: 100%; padding: .7rem 1.5rem;
   display: flex; align-items: center; justify-content: space-between; gap: .5rem;
   flex-wrap: wrap;
 }
@@ -207,7 +208,6 @@ small { display: block; }
 .votes-count { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--text-muted); }
 .poll-foot a, .poll-foot button, .poll-foot form { position: relative; z-index: 1; }
 .poll-foot form { margin: 0 0 0 auto; }
-.login-hint { font-weight: 600; margin-left: auto; }
 .share-btn, .link-danger {
   border: 0; background: none; cursor: pointer; font: inherit; font-weight: 600; padding: 0;
 }

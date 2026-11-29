@@ -19,12 +19,12 @@
 | Takip sistemi | **Yok.** Kullanıcı takip etme, arkadaş ekleme, kişisel akış yok |
 | Üye olmayan ziyaretçi | Anketleri ve sonuçları **görüntüleyebilir**, anket oluşturamaz |
 | Anket oluşturma | Yalnızca **giriş yapmış** kullanıcılar |
-| Oy verme | Yalnızca **giriş yapmış** kullanıcılar, her ankete **tek oy** (bkz. 1.1) |
+| Oy verme | **Giriş gerekmez**: ziyaretçiler de oy verir (imzalı çerezle tanınır), her ankete **tek oy** (bkz. 1.1) |
 | Kimlik gösterimi | Anketlerde **kullanıcı adı** görünür, **e-posta asla** görünmez |
 
 ### 1.1 Prototip için alınan varsayılan kararlar
 Bunlar prototipi basit tutmak için seçildi; istersen sonra değiştirilebilir:
-- **Oy vermek için üyelik gerekir.** Üyesiz oy, aynı kişinin tekrar tekrar oy vermesini engellemeyi zorlaştırır. Ziyaretçi oy butonuna basarsa giriş sayfasına yönlendirilir.
+- **Oy vermek için üyelik gerekmez** (*güncellendi: ilk planda üyelik gerekiyordu*). Ziyaretçiye ilk oyunda rastgele bir kimlik içeren imzalı bir çerez (`voter`, 1 yıl) verilir; tek oy kuralı bu kimlik için de veritabanı kısıtıyla zorunludur. Sınır: çerezleri silen biri tekrar oy verebilir (hız sınırı Faz 4'te). Giriş yapmış kullanıcı, aynı tarayıcıdan ziyaretçi olarak oy verdiği ankete tekrar oy veremez. Anket oluşturma ve silme hâlâ yalnızca üyelere açıktır.
 - **Oy değiştirme yok.** Bir kullanıcı bir ankete bir kez oy verir.
 - **Sonuçlar:** Oy vermiş kullanıcı ve ziyaretçiler yüzdeleri görür. Giriş yapmış ama henüz oy vermemiş kullanıcı önce seçenekleri görür, oy verince sonuçlar açılır (oylamayı etkilememek için).
 - Kullanıcı kendi anketine oy verebilir.
@@ -162,7 +162,7 @@ kararsizim/
 | `/` | `feed` | Herkes | Tüm anketler, en yeniden eskiye, sayfa başına 10 (Django `Paginator`) |
 | `/anket/<id>/` | `poll_detail` | Herkes | Tek anket, seçenekler/sonuçlar |
 | `/anket/yeni/` | `poll_create` | Giriş gerekli | Anket oluşturma formu |
-| `/anket/<id>/oy/` | `vote` | Giriş gerekli, POST | Oy verir; `fetch` ile çağrılırsa JSON, normal form ise redirect döner |
+| `/anket/<id>/oy/` | `vote` | Herkes, POST | Oy verir; `fetch` ile çağrılırsa JSON, normal form ise redirect döner |
 | `/anket/<id>/sil/` | `poll_delete` | Sadece sahibi, POST | Anketi siler |
 | `/kayit/` | `register` | Sadece misafir | Kullanıcı adı + e-posta + parola + parola tekrar |
 | `/giris/` | `login` | Sadece misafir | E-posta + parola |

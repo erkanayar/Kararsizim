@@ -1,6 +1,10 @@
+from unittest import mock
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
+
+from .forms import RegisterForm
 
 User = get_user_model()
 
@@ -39,6 +43,17 @@ class RegisterTests(TestCase):
             resp = self.client.post(reverse("register"), {**VALID, "username": bad})
             self.assertEqual(resp.status_code, 200, bad)
         self.assertEqual(User.objects.count(), 0)
+
+    def test_signup_race_shows_form_error_instead_of_500(self):
+        # Another sign-up took the same e-mail after the form's uniqueness check
+        # ran; simulate that by letting the check pass.
+        User.objects.create_user("rakip", "ayse@example.com", "Guclu-Parola-91")
+        with mock.patch.object(RegisterForm, "clean_email", lambda form: form.cleaned_data["email"]):
+            resp = self.client.post(reverse("register"), VALID)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "az önce alındı")
+        self.assertEqual(User.objects.count(), 1)
+        self.assertNotIn("_auth_user_id", self.client.session)
 
     def test_password_mismatch_and_weak_rejected(self):
         self.client.post(reverse("register"), {**VALID, "password2": "farkli"})

@@ -1,6 +1,7 @@
 from django.contrib import messages
 from django.contrib.auth import login, logout
 from django.contrib.auth.views import LoginView
+from django.db import IntegrityError, transaction
 from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
@@ -12,10 +13,17 @@ def register(request):
         return redirect("feed")
     form = RegisterForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        user = form.save()
-        login(request, user, backend="accounts.backends.EmailBackend")
-        messages.success(request, f"Hoş geldin @{user.username}! 🎉")
-        return redirect("feed")
+        try:
+            # The form checks uniqueness, but two sign-ups can race past that
+            # check; the database constraints then decide.
+            with transaction.atomic():
+                user = form.save()
+        except IntegrityError:
+            form.add_error(None, "Bu e-posta veya kullanıcı adı az önce alındı. Başka bir tane dene.")
+        else:
+            login(request, user, backend="accounts.backends.EmailBackend")
+            messages.success(request, f"Hoş geldin @{user.username}! 🎉")
+            return redirect("feed")
     return render(request, "accounts/register.html", {"form": form})
 
 

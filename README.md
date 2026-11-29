@@ -2,6 +2,8 @@
 
 Kararsız kaldığın konularda herkese danışmak için hızlıca anket aç. Django + (Supabase) PostgreSQL, saf HTML/CSS/JS.
 
+Canlı: <https://kararsizim-app-seven.vercel.app> (`main` dalına her push'ta Vercel otomatik deploy eder).
+
 Proje planı: [`docs/KARARSIZIM_PLAN.md`](docs/KARARSIZIM_PLAN.md)
 
 ## Lokal kurulum (Windows / PowerShell)
@@ -24,7 +26,6 @@ Elle denemek için demo hesaplar ve anketler (yalnızca yerel SQLite'ta çalış
 $env:DATABASE_URL=""
 python manage.py seed_demo
 ```
-
 
 `.env` içinde `DATABASE_URL` tanımlı değilse yerelde `db.sqlite3` kullanılır.
 Yerel geliştirme için `.env` dosyasında `DJANGO_DEBUG=True` olmalı.
@@ -64,6 +65,9 @@ Supabase yalnızca yönetilen PostgreSQL olarak kullanılır (Supabase Auth yok)
    | Değişken | Değer |
    |---|---|
    | `DJANGO_SECRET_KEY` | Yeni, uzun, rastgele bir değer |
+
+   Vercel formunda Value kutusuna **yalnızca değeri** yaz (`AD=` öneki veya tırnak olmadan); yoksa derleme `UnknownSchemeError` gibi hatalarla durur.
+
    | `DJANGO_DEBUG` | `False` |
    | `DATABASE_URL` | Supabase transaction pooler adresi |
    | `ALLOWED_HOSTS` | `.vercel.app` ve varsa kendi alan adın |
@@ -72,9 +76,10 @@ Supabase yalnızca yönetilen PostgreSQL olarak kullanılır (Supabase Auth yok)
    Rastgele anahtar üretmek için:
 
    ```powershell
-   python -c "from django.core.management.utils import get_random_secret_key as g; print(g())"
+   python -c "import secrets; print(secrets.token_urlsafe(50))"
    ```
-5. Deploy sonrası kayıt → anket → oy akışını canlıda dene; CSS/JS'in yüklendiğini kontrol et.
+5. Deploy sonrası kayıt → anket → oy akışını canlıda dene. Statik dosyaları Vercel derlemede `collectstatic` ile toplayıp CDN'den sunar (`STATIC_ROOT` tanımlı olduğu için).
+6. **Model değişikliği olan push'lardan önce** `python manage.py migrate` komutunu `.env`'deki Supabase adresiyle lokalden çalıştır; Vercel migration çalıştırmaz.
 
 ### Supabase: RLS notu
 

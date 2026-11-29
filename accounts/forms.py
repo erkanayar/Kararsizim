@@ -1,0 +1,63 @@
+from django import forms
+from django.contrib.auth import get_user_model, password_validation
+from django.contrib.auth.forms import AuthenticationForm
+
+from .models import validate_username
+
+User = get_user_model()
+
+
+class RegisterForm(forms.Form):
+    username = forms.CharField(
+        label="Kullanıcı adı", min_length=3, max_length=30,
+        validators=[validate_username],
+        help_text="3-30 karakter; harf, rakam, _ ve .",
+    )
+    email = forms.EmailField(label="E-posta")
+    password1 = forms.CharField(label="Parola", widget=forms.PasswordInput,
+                                strip=False, help_text="En az 8 karakter.")
+    password2 = forms.CharField(label="Parola (tekrar)", widget=forms.PasswordInput,
+                                strip=False)
+
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("Bu kullanıcı adı zaten alınmış.")
+        return username
+
+    def clean_email(self):
+        email = self.cleaned_data["email"].strip().lower()
+        if User.objects.filter(email__iexact=email).exists():
+            raise forms.ValidationError("Bu e-posta ile zaten bir hesap var.")
+        return email
+
+    def clean(self):
+        cleaned = super().clean()
+        p1, p2 = cleaned.get("password1"), cleaned.get("password2")
+        if p1 and p2:
+            if p1 != p2:
+                self.add_error("password2", "Parolalar eşleşmiyor.")
+            else:
+                user = User(username=cleaned.get("username", ""),
+                            email=cleaned.get("email", ""))
+                try:
+                    password_validation.validate_password(p1, user)
+                except forms.ValidationError as e:
+                    self.add_error("password1", e)
+        return cleaned
+
+    def save(self):
+        return User.objects.create_user(
+            username=self.cleaned_data["username"],
+            email=self.cleaned_data["email"],
+            password=self.cleaned_data["password1"],
+        )
+
+
+class LoginForm(AuthenticationForm):
+    username = forms.EmailField(label="E-posta")
+    password = forms.CharField(label="Parola", strip=False, widget=forms.PasswordInput)
+    error_messages = {
+        "invalid_login": "E-posta veya parola hatalı.",
+        "inactive": "Bu hesap devre dışı.",
+    }

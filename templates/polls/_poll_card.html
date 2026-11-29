@@ -1,0 +1,50 @@
+{% load humanize l10n %}
+<article class="poll-card" id="poll-{{ poll.pk }}" data-vote-url="{% url 'vote' poll.pk %}">
+  <header class="poll-meta">
+    <span class="avatar avatar-{{ poll.avatar_slot }}" aria-hidden="true">{{ poll.author.username|first|upper }}</span>
+    <span class="poll-author">@{{ poll.author.username }}</span>
+    <span class="muted">· {{ poll.created_at|naturaltime }}</span>
+  </header>
+
+  <h2 class="poll-question">
+    {% if link %}<a href="{% url 'poll_detail' poll.pk %}">{{ poll.question }}</a>{% else %}{{ poll.question }}{% endif %}
+  </h2>
+  {% if poll.description %}<p class="poll-desc">{{ poll.description|linebreaksbr }}</p>{% endif %}
+
+  <div class="poll-body">
+    {% if poll.can_vote %}
+      <form method="post" action="{% url 'vote' poll.pk %}" class="vote-form">
+        {% csrf_token %}
+        <div class="options">
+          {% for c in poll.choice_rows %}
+            <button type="submit" name="choice" value="{{ c.id }}" class="option opt-{{ c.slot }}">{{ c.text }}</button>
+          {% endfor %}
+        </div>
+      </form>
+    {% else %}
+      <ul class="results">
+        {% for c in poll.choice_rows %}
+          <li class="result opt-{{ c.slot }}{% if c.chosen %} is-chosen{% endif %}">
+            <span class="bar" style="--p: {{ c.percent|unlocalize }}%"></span>
+            <span class="result-text">{% if c.chosen %}<span aria-label="Senin seçimin">✓</span> {% endif %}{{ c.text }}</span>
+            <span class="result-pct">%{{ c.percent|floatformat:"0" }}</span>
+          </li>
+        {% endfor %}
+      </ul>
+    {% endif %}
+  </div>
+
+  <footer class="poll-foot">
+    <span class="muted"><span class="total-votes">{{ poll.total_votes }}</span> oy</span>
+    {% if not user.is_authenticated %}
+      <a class="login-hint" href="{% url 'login' %}?next={% url 'poll_detail' poll.pk %}">Oy vermek için giriş yap</a>
+    {% endif %}
+    {% if poll.is_owner %}
+      <form method="post" action="{% url 'poll_delete' poll.pk %}" data-confirm="Bu anketi silmek istediğine emin misin?">
+        {% csrf_token %}
+        <button type="submit" class="link-danger">Sil</button>
+      </form>
+    {% endif %}
+  </footer>
+  <p class="poll-error" role="alert" hidden></p>
+</article>

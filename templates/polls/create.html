@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Anket oluştur{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>Neye karar veremiyorsun?</h1>
+  <form method="post" id="poll-form" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}
+      <ul class="errors">{% for e in form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    <div class="field">
+      <label for="{{ form.question.id_for_label }}">{{ form.question.label }}</label>
+      {{ form.question }}
+      {% if form.question.errors %}<ul class="errors">{% for e in form.question.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <div class="field">
+      <label for="{{ form.description.id_for_label }}">{{ form.description.label }}</label>
+      {{ form.description }}
+      {% if form.description.errors %}<ul class="errors">{% for e in form.description.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
+    <fieldset class="field choices-field">
+      <legend>Seçenekler <small class="muted">(2-5 arası)</small></legend>
+      <div id="choice-list">
+        {% for text in form.raw_choices %}
+          <div class="choice-row">
+            <input type="text" name="choices" maxlength="100" value="{{ text }}" placeholder="Seçenek {{ forloop.counter }}" aria-label="Seçenek {{ forloop.counter }}">
+            <button type="button" class="remove-choice" aria-label="Seçeneği kaldır">×</button>
+          </div>
+        {% endfor %}
+      </div>
+      <button type="button" id="add-choice" class="btn btn-soft btn-small">+ Seçenek ekle</button>
+    </fieldset>
+
+    <button type="submit" class="btn btn-block">Yayınla</button>
+  </form>
+</section>
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/create-poll.js' %}" defer></script>{% endblock %}

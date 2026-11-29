@@ -1,0 +1,64 @@
+import re
+
+from django.contrib.auth.models import AbstractUser, UserManager
+from django.core.exceptions import ValidationError
+from django.db import models
+from django.db.models.functions import Lower
+
+USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
+
+
+def validate_username(value):
+    if not USERNAME_RE.match(value):
+        raise ValidationError(
+            "Kullanıcı adı 3-30 karakter olmalı; yalnızca harf, rakam, _ ve . içerebilir."
+        )
+
+
+class CustomUserManager(UserManager):
+    def create_user(self, username=None, email=None, password=None, **extra):
+        if email:
+            email = email.strip().lower()
+        return super().create_user(username, email, password, **extra)
+
+    def create_superuser(self, username=None, email=None, password=None, **extra):
+        if email:
+            email = email.strip().lower()
+        return super().create_superuser(username, email, password, **extra)
+
+    def get_by_natural_key(self, email):
+        return self.get(email__iexact=email)
+
+
+class User(AbstractUser):
+    username = models.CharField(
+        "kullanıcı adı", max_length=30, validators=[validate_username],
+        error_messages={"unique": "Bu kullanıcı adı zaten alınmış."},
+    )
+    email = models.EmailField(
+        "e-posta", unique=True,
+        error_messages={"unique": "Bu e-posta ile zaten bir hesap var."},
+    )
+
+    USERNAME_FIELD = "email"
+    REQUIRED_FIELDS = ["username"]
+
+    objects = CustomUserManager()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(Lower("username"), name="unique_username_ci"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if self.email:
+            self.email = self.email.strip().lower()
+        super().save(*args, **kwargs)
+
+    def validate_unique(self, exclude=None):
+        super().validate_unique(exclude)
+        if exclude and "username" in exclude:
+            return
+        qs = User.objects.filter(username__iexact=self.username).exclude(pk=self.pk)
+        if qs.exists():
+            raise ValidationError({"username": "Bu kullanıcı adı zaten alınmış."})

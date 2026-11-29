@@ -1,0 +1,4 @@
+Django>=6.1,<7
+dj-database-url
+psycopg[binary]
+python-dotenv

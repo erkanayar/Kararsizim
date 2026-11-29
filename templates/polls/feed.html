@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Anketler{% endblock %}
+{% block content %}
+{% for poll in page.object_list %}
+  {% include "polls/_poll_card.html" with link=True %}
+{% empty %}
+  <section class="panel empty">
+    <p class="empty-title">Henüz anket yok. İlk kararsızlığını sen paylaş! 🤔</p>
+    <a class="btn" href="{% url 'poll_create' %}">Anket oluştur</a>
+  </section>
+{% endfor %}
+
+{% if page.has_other_pages %}
+  <nav class="pager" aria-label="Sayfalar">
+    {% if page.has_previous %}<a class="btn btn-soft" href="?page={{ page.previous_page_number }}">← Yeni</a>{% else %}<span></span>{% endif %}
+    <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-soft" href="?page={{ page.next_page_number }}">Eski →</a>{% else %}<span></span>{% endif %}
+  </nav>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{% static 'js/vote.js' %}" defer></script>{% endblock %}

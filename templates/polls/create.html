@@ -22,6 +22,12 @@
       {% if form.description.errors %}<ul class="errors">{% for e in form.description.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
     </div>
 
+    <div class="field">
+      <label for="{{ form.duration.id_for_label }}">{{ form.duration.label }}</label>
+      {{ form.duration }}
+      {% if form.duration.errors %}<ul class="errors">{% for e in form.duration.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+    </div>
+
     <fieldset class="field choices-field">
       <legend>Seçenekler <small class="muted">(2-5 arası)</small></legend>
       <div id="choice-list">

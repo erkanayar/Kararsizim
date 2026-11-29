@@ -1,7 +1,7 @@
 {% if page.has_other_pages %}
   <nav class="pager" aria-label="Sayfalar">
-    {% if page.has_previous %}<a class="btn btn-soft" href="?page={{ page.previous_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">← Yeni</a>{% else %}<span></span>{% endif %}
+    {% if page.has_previous %}<a class="btn btn-soft" href="?page={{ page.previous_page_number }}{% if extra_query %}&amp;{{ extra_query }}{% endif %}">← Yeni</a>{% else %}<span></span>{% endif %}
     <span class="muted">{{ page.number }} / {{ page.paginator.num_pages }}</span>
-    {% if page.has_next %}<a class="btn btn-soft" href="?page={{ page.next_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">Eski →</a>{% else %}<span></span>{% endif %}
+    {% if page.has_next %}<a class="btn btn-soft" href="?page={{ page.next_page_number }}{% if extra_query %}&amp;{{ extra_query }}{% endif %}">Eski →</a>{% else %}<span></span>{% endif %}
   </nav>
 {% endif %}

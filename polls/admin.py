@@ -10,7 +10,7 @@ class ChoiceInline(admin.TabularInline):
 
 @admin.register(Poll)
 class PollAdmin(admin.ModelAdmin):
-    list_display = ("question", "author", "created_at")
+    list_display = ("question", "author", "created_at", "ends_at")
     search_fields = ("question", "author__username")
     inlines = [ChoiceInline]
 

@@ -4,6 +4,11 @@
     <span class="avatar avatar-{{ poll.avatar_slot }}" aria-hidden="true">{{ poll.author.username|first|upper }}</span>
     <a class="poll-author" href="{% url 'user_polls' poll.author.username %}">@{{ poll.author.username }}</a>
     <span class="muted">· {{ poll.created_at|naturaltime }}</span>
+    {% if poll.closed %}
+      <span class="badge badge-closed">Sonuçlandı</span>
+    {% elif poll.ends_at %}
+      <span class="badge" title="{{ poll.ends_at|date:'d.m.Y H:i' }}">⏳ {{ poll.ends_at|timeuntil }} kaldı</span>
+    {% endif %}
   </header>
 
   <h2 class="poll-question">
@@ -37,7 +42,7 @@
   <footer class="poll-foot">
     <span class="muted"><span class="total-votes">{{ poll.total_votes }}</span> oy</span>
     <button type="button" class="share-btn" data-share-path="{% url 'poll_detail' poll.pk %}" hidden>🔗 Linki kopyala</button>
-    {% if not user.is_authenticated %}
+    {% if not user.is_authenticated and not poll.closed %}
       <a class="login-hint" href="{% url 'login' %}?next={% url 'poll_detail' poll.pk %}">Oy vermek için giriş yap</a>
     {% endif %}
     {% if poll.is_owner %}

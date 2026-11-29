@@ -71,7 +71,8 @@
       .then(function (r) {
         if (r.status === 401 && r.data.login_url) {
           window.location.href = r.data.login_url;
-        } else if (r.status === 409) {
+        } else if (r.status === 409 || r.data.closed) {
+          // Already voted, or the poll closed while the page was open.
           window.location.reload();
         } else if (r.data.ok) {
           renderResults(card, r.data);

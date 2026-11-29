@@ -1,7 +1,17 @@
+from datetime import timedelta
+
 from django import forms
 from django.db import transaction
+from django.utils import timezone
 
 from .models import MAX_CHOICES, MIN_CHOICES, Choice, Poll
+
+# key -> (label, how long the poll stays open)
+DURATIONS = {
+    "1h": ("1 saat", timedelta(hours=1)),
+    "1d": ("1 gün", timedelta(days=1)),
+    "1w": ("1 hafta", timedelta(weeks=1)),
+}
 
 
 class PollForm(forms.Form):
@@ -15,6 +25,10 @@ class PollForm(forms.Form):
     description = forms.CharField(
         label="Açıklama (opsiyonel)", required=False, max_length=500,
         widget=forms.Textarea(attrs={"rows": 3, "maxlength": 500}),
+    )
+    duration = forms.ChoiceField(
+        label="Anket ne kadar açık kalsın?", required=False,
+        choices=[("", "Süresiz")] + [(key, label) for key, (label, _) in DURATIONS.items()],
     )
 
     def __init__(self, data=None, *args, **kwargs):
@@ -43,10 +57,12 @@ class PollForm(forms.Form):
 
     @transaction.atomic
     def save(self, author):
+        duration = DURATIONS.get(self.cleaned_data.get("duration", ""))
         poll = Poll.objects.create(
             author=author,
             question=self.cleaned_data["question"].strip(),
             description=self.cleaned_data.get("description", "").strip(),
+            ends_at=timezone.now() + duration[1] if duration else None,
         )
         Choice.objects.bulk_create(
             Choice(poll=poll, text=text, order=i)

@@ -1,12 +1,16 @@
+from urllib.parse import quote, urlencode
+
 from django.contrib import messages
 from django.contrib.auth import get_user_model
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.views import redirect_to_login
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Prefetch
+from django.db.models import Count, Prefetch, Q
 from django.http import HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import PollForm
@@ -16,6 +20,14 @@ User = get_user_model()
 
 PAGE_SIZE = 10
 MAX_SEARCH_LENGTH = 100
+
+TAB_LABELS = {
+    "yeni": "En yeni",
+    "populer": "En çok oylanan",
+    "oy-vermediklerim": "Henüz oy vermediklerim",
+}
+DEFAULT_TAB = "yeni"
+LOGIN_TABS = {"oy-vermediklerim"}
 
 
 def _with_choices(queryset):
@@ -51,7 +63,10 @@ def _prepare(polls, user):
         poll.avatar_slot = (poll.author_id % 5) + 1
         poll.user_choice_id = user_votes.get(poll.id)
         poll.has_voted = poll.id in user_votes
-        poll.can_vote = user.is_authenticated and not poll.has_voted
+        poll.closed = poll.is_closed
+        # Once a poll is closed nobody can vote, so results are no longer
+        # withheld from logged-in users who skipped it.
+        poll.can_vote = user.is_authenticated and not poll.has_voted and not poll.closed
         poll.show_results = not poll.can_vote
         poll.is_owner = user.is_authenticated and poll.author_id == user.id
         poll.choice_rows = [
@@ -74,10 +89,51 @@ def _paginate(request, queryset):
     return page
 
 
+def _feed_url(tab, q):
+    """Query string for a feed tab; defaults are left out to keep URLs short."""
+    params = {}
+    if tab != DEFAULT_TAB:
+        params["sekme"] = tab
+    if q:
+        params["q"] = q
+    return urlencode(params, quote_via=quote)
+
+
 def feed(request):
     q = request.GET.get("q", "").strip()[:MAX_SEARCH_LENGTH]
-    polls = Poll.objects.filter(question__icontains=q) if q else Poll.objects.all()
-    return render(request, "polls/feed.html", {"page": _paginate(request, polls), "q": q})
+    tab = request.GET.get("sekme", DEFAULT_TAB)
+    if tab not in TAB_LABELS:
+        tab = DEFAULT_TAB
+    if tab in LOGIN_TABS and not request.user.is_authenticated:
+        return redirect_to_login(request.get_full_path())
+
+    polls = Poll.objects.all()
+    if q:
+        polls = polls.filter(question__icontains=q)
+    if tab == "populer":
+        polls = polls.annotate(total=Count("votes")).order_by("-total", "-created_at")
+    elif tab == "oy-vermediklerim":
+        # Only polls that can still be voted on.
+        polls = polls.exclude(votes__user=request.user).filter(
+            Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now())
+        )
+
+    tabs = [
+        {"key": key, "label": label, "active": key == tab,
+         "url": "?" + _feed_url(key, q) if _feed_url(key, q) else "?"}
+        for key, label in TAB_LABELS.items()
+        if key not in LOGIN_TABS or request.user.is_authenticated
+    ]
+    context = {
+        "page": _paginate(request, polls),
+        "q": q,
+        "tab": tab,
+        "tabs": tabs,
+        "extra_query": _feed_url(tab, q),
+        "clear_search_url": "?" + _feed_url(tab, ""),
+        "default_tab": DEFAULT_TAB,
+    }
+    return render(request, "polls/feed.html", context)
 
 
 def user_polls(request, username):
@@ -145,11 +201,14 @@ def vote(request, pk):
 
     poll = get_object_or_404(Poll, pk=pk)
 
-    def fail(message, status):
+    def fail(message, status, **extra):
         if wants_json:
-            return JsonResponse({"ok": False, "error": message}, status=status)
+            return JsonResponse({"ok": False, "error": message, **extra}, status=status)
         messages.error(request, message)
         return redirect(detail_url)
+
+    if poll.is_closed:
+        return fail("Bu anketin süresi doldu.", 403, closed=True)
 
     try:
         choice_id = int(request.POST.get("choice", ""))

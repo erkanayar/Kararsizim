@@ -1,7 +1,10 @@
+from datetime import timedelta
+
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import Choice, Poll, Vote
 
@@ -193,6 +196,178 @@ class DeleteTests(TestCase):
         self.client.force_login(self.author)
         self.assertEqual(self.client.get(self.url).status_code, 405)
         self.assertTrue(Poll.objects.exists())
+
+
+def close_poll(poll):
+    poll.ends_at = timezone.now() - timedelta(minutes=1)
+    poll.save()
+    return poll
+
+
+class ExpiryTests(TestCase):
+    def setUp(self):
+        self.author = make_user("yazar")
+        self.voter = make_user("oyuncu")
+        self.poll = make_poll(self.author)
+        self.a = self.poll.choices.first()
+        self.vote_url = reverse("vote", args=[self.poll.pk])
+        self.detail_url = reverse("poll_detail", args=[self.poll.pk])
+        self.json = {"headers": {"x-requested-with": "XMLHttpRequest"}}
+
+    def create(self, duration):
+        self.client.force_login(self.author)
+        return self.client.post(reverse("poll_create"), {
+            "question": "Süreli bir anket mi?", "choices": ["Evet", "Hayır"], "duration": duration,
+        })
+
+    def test_is_closed_property(self):
+        self.assertFalse(self.poll.is_closed)  # no end date
+        self.poll.ends_at = timezone.now() + timedelta(hours=1)
+        self.assertFalse(self.poll.is_closed)
+        self.poll.ends_at = timezone.now() - timedelta(seconds=1)
+        self.assertTrue(self.poll.is_closed)
+
+    def test_duration_choices_set_ends_at(self):
+        for key, delta in (("1h", timedelta(hours=1)), ("1d", timedelta(days=1)),
+                           ("1w", timedelta(weeks=1))):
+            before = timezone.now()
+            self.assertEqual(self.create(key).status_code, 302, key)
+            poll = Poll.objects.latest("id")
+            self.assertAlmostEqual(
+                (poll.ends_at - before).total_seconds(), delta.total_seconds(), delta=30
+            )
+
+    def test_no_duration_means_never_closes(self):
+        self.create("")
+        self.assertIsNone(Poll.objects.latest("id").ends_at)
+
+    def test_invalid_duration_rejected(self):
+        count = Poll.objects.count()
+        resp = self.create("1y")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Poll.objects.count(), count)
+
+    def test_vote_on_closed_poll_rejected_json_and_form(self):
+        close_poll(self.poll)
+        self.client.force_login(self.voter)
+        resp = self.client.post(self.vote_url, {"choice": self.a.pk}, **self.json)
+        self.assertEqual(resp.status_code, 403)
+        self.assertTrue(resp.json()["closed"])
+        resp = self.client.post(self.vote_url, {"choice": self.a.pk})
+        self.assertRedirects(resp, self.detail_url)
+        self.assertEqual(Vote.objects.count(), 0)
+
+    def test_vote_before_deadline_still_works(self):
+        self.poll.ends_at = timezone.now() + timedelta(hours=1)
+        self.poll.save()
+        self.client.force_login(self.voter)
+        self.assertEqual(self.client.post(self.vote_url, {"choice": self.a.pk}, **self.json).status_code, 200)
+
+    def test_closed_poll_shows_results_to_logged_in_non_voter(self):
+        close_poll(self.poll)
+        self.client.force_login(self.voter)
+        resp = self.client.get(self.detail_url)
+        self.assertContains(resp, "Sonuçlandı")
+        self.assertContains(resp, "result-pct")
+        self.assertNotContains(resp, 'class="vote-form"')
+
+    def test_closed_poll_has_no_login_hint_for_guests(self):
+        close_poll(self.poll)
+        resp = self.client.get(self.detail_url)
+        self.assertContains(resp, "Sonuçlandı")
+        self.assertNotContains(resp, "Oy vermek için giriş yap")
+
+    def test_open_poll_with_deadline_shows_time_left(self):
+        self.poll.ends_at = timezone.now() + timedelta(hours=3, minutes=30)
+        self.poll.save()
+        self.client.force_login(self.voter)
+        resp = self.client.get(self.detail_url)
+        self.assertContains(resp, "kaldı")
+        self.assertNotContains(resp, "Sonuçlandı")
+        self.assertContains(resp, 'class="vote-form"')  # still votable, results hidden
+
+
+class FeedTabTests(TestCase):
+    def setUp(self):
+        self.author = make_user("yazar")
+        self.me = make_user("ben")
+        self.old = make_poll(self.author, question="Eski ama popüler anket")
+        self.new = make_poll(self.author, question="Yeni ve sessiz anket")
+        # make `old` clearly older and give it votes
+        Poll.objects.filter(pk=self.old.pk).update(created_at=timezone.now() - timedelta(days=2))
+        for i in range(3):
+            u = make_user(f"oyuncu{i}")
+            Vote.objects.create(user=u, poll=self.old, choice=self.old.choices.first())
+
+    def questions(self, resp):
+        return [p.question for p in resp.context["page"].object_list]
+
+    def test_default_tab_is_newest_first(self):
+        resp = self.client.get(reverse("feed"))
+        self.assertEqual(resp.context["tab"], "yeni")
+        self.assertEqual(self.questions(resp), ["Yeni ve sessiz anket", "Eski ama popüler anket"])
+
+    def test_popular_tab_orders_by_vote_count(self):
+        resp = self.client.get(reverse("feed"), {"sekme": "populer"})
+        self.assertEqual(self.questions(resp), ["Eski ama popüler anket", "Yeni ve sessiz anket"])
+
+    def test_popular_ties_fall_back_to_newest(self):
+        Poll.objects.filter(pk=self.old.pk).update(created_at=timezone.now() + timedelta(days=1))
+        third = make_poll(self.author, question="Oysuz anket")
+        resp = self.client.get(reverse("feed"), {"sekme": "populer"})
+        self.assertEqual(self.questions(resp)[0], "Eski ama popüler anket")
+        self.assertEqual(self.questions(resp)[1:], ["Oysuz anket", "Yeni ve sessiz anket"])
+        self.assertTrue(third.pk)
+
+    def test_unvoted_tab_requires_login(self):
+        url = reverse("feed") + "?sekme=oy-vermediklerim"
+        self.assertRedirects(self.client.get(url), f"{reverse('login')}?next={url.replace('?', '%3F').replace('=', '%3D')}")
+
+    def test_unvoted_tab_excludes_voted_and_closed(self):
+        closed = close_poll(make_poll(self.author, question="Kapanmış anket"))
+        self.client.force_login(self.me)
+        Vote.objects.create(user=self.me, poll=self.old, choice=self.old.choices.first())
+        resp = self.client.get(reverse("feed"), {"sekme": "oy-vermediklerim"})
+        self.assertEqual(self.questions(resp), ["Yeni ve sessiz anket"])
+        self.assertTrue(closed.pk)
+
+    def test_unvoted_tab_hides_result_numbers(self):
+        self.client.force_login(self.me)
+        resp = self.client.get(reverse("feed"), {"sekme": "oy-vermediklerim"})
+        self.assertNotContains(resp, "result-pct")
+
+    def test_unvoted_empty_state(self):
+        self.client.force_login(self.me)
+        for poll in (self.old, self.new):
+            Vote.objects.create(user=self.me, poll=poll, choice=poll.choices.first())
+        resp = self.client.get(reverse("feed"), {"sekme": "oy-vermediklerim"})
+        self.assertContains(resp, "açık anket kalmadı")
+
+    def test_invalid_tab_falls_back_to_default(self):
+        resp = self.client.get(reverse("feed"), {"sekme": "saçma"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["tab"], "yeni")
+
+    def test_tabs_listed_by_login_state(self):
+        resp = self.client.get(reverse("feed"))
+        self.assertContains(resp, "En çok oylanan")
+        self.assertNotContains(resp, "Henüz oy vermediklerim")
+        self.client.force_login(self.me)
+        self.assertContains(self.client.get(reverse("feed")), "Henüz oy vermediklerim")
+
+    def test_search_works_within_a_tab_and_tab_links_keep_query(self):
+        resp = self.client.get(reverse("feed"), {"sekme": "populer", "q": "sessiz"})
+        self.assertEqual(self.questions(resp), ["Yeni ve sessiz anket"])
+        self.assertContains(resp, "?sekme=populer&amp;q=sessiz")  # active tab link
+        self.assertContains(resp, 'href="?q=sessiz"')  # default tab link
+
+    def test_pagination_keeps_tab_and_query(self):
+        for i in range(12):
+            make_poll(self.author, question=f"Sayfalı anket {i}")
+        resp = self.client.get(reverse("feed"), {"sekme": "populer", "q": "Sayfalı"})
+        self.assertContains(resp, "page=2&amp;sekme=populer&amp;q=Say")
+        resp = self.client.get(reverse("feed"), {"sekme": "populer", "q": "Sayfalı", "page": 2})
+        self.assertEqual(len(self.questions(resp)), 2)
 
 
 class SearchTests(TestCase):

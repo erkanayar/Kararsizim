@@ -5,13 +5,20 @@
 <form method="get" action="{% url 'feed' %}" class="search" role="search">
   <label class="sr-only" for="search-q">Anketlerde ara</label>
   <input type="search" id="search-q" name="q" value="{{ q }}" maxlength="100" placeholder="Anketlerde ara…">
+  {% if tab != default_tab %}<input type="hidden" name="sekme" value="{{ tab }}">{% endif %}
   <button type="submit" class="btn btn-small">Ara</button>
 </form>
+
+<nav class="tabs" aria-label="Akış sekmeleri">
+  {% for t in tabs %}
+    <a class="tab{% if t.active %} is-active{% endif %}" href="{{ t.url }}"{% if t.active %} aria-current="page"{% endif %}>{{ t.label }}</a>
+  {% endfor %}
+</nav>
 
 {% if q %}
   <p class="search-summary muted">
     “{{ q }}” için {{ page.paginator.count }} sonuç ·
-    <a href="{% url 'feed' %}">Aramayı temizle</a>
+    <a href="{{ clear_search_url }}">Aramayı temizle</a>
   </p>
 {% endif %}
 
@@ -21,6 +28,9 @@
   <section class="panel empty">
     {% if q %}
       <p class="empty-title">“{{ q }}” ile eşleşen anket bulunamadı. 🔍</p>
+      <a class="btn" href="{{ clear_search_url }}">Aramayı temizle</a>
+    {% elif tab == "oy-vermediklerim" %}
+      <p class="empty-title">Oy vereceğin açık anket kalmadı. 🎉</p>
       <a class="btn" href="{% url 'feed' %}">Tüm anketler</a>
     {% else %}
       <p class="empty-title">Henüz anket yok. İlk kararsızlığını sen paylaş! 🤔</p>

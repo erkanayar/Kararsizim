@@ -22,9 +22,13 @@
   </p>
 {% endif %}
 
-{% for poll in page.object_list %}
-  {% include "polls/_poll_card.html" with link=True %}
-{% empty %}
+{% if page.object_list %}
+  <div class="poll-grid">
+    {% for poll in page.object_list %}
+      {% include "polls/_poll_card.html" with link=True compact=True %}
+    {% endfor %}
+  </div>
+{% else %}
   <section class="panel empty">
     {% if q %}
       <p class="empty-title">“{{ q }}” ile eşleşen anket bulunamadı. 🔍</p>
@@ -32,12 +36,15 @@
     {% elif tab == "oy-vermediklerim" %}
       <p class="empty-title">Oy vereceğin açık anket kalmadı. 🎉</p>
       <a class="btn" href="{% url 'feed' %}">Tüm anketler</a>
+    {% elif tab == "kapananlar" %}
+      <p class="empty-title">Henüz kapanan anket yok.</p>
+      <a class="btn" href="{% url 'feed' %}">Tüm anketler</a>
     {% else %}
       <p class="empty-title">Henüz anket yok. İlk kararsızlığını sen paylaş! 🤔</p>
       <a class="btn" href="{% url 'poll_create' %}">Anket oluştur</a>
     {% endif %}
   </section>
-{% endfor %}
+{% endif %}
 
 {% include "partials/_pager.html" %}
 {% endblock %}

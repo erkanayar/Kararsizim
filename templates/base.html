@@ -6,24 +6,24 @@
   <title>{% block title %}Kararsızım{% endblock %} · Kararsızım</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   {% block meta %}{% endblock %}
   <link rel="stylesheet" href="{% static 'css/main.css' %}">
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <a class="logo" href="{% url 'feed' %}">kararsızım <span aria-hidden="true">🤔</span></a>
+      <a class="logo" href="{% url 'feed' %}">Kararsızım</a>
       <nav class="nav" aria-label="Ana menü">
         {% if user.is_authenticated %}
           <a class="btn btn-small" href="{% url 'poll_create' %}">+ Anket oluştur</a>
-          <span class="nav-user">@{{ user.username }}</span>
+          <a class="nav-user" href="{% url 'user_polls' user.username %}">@{{ user.username }}</a>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-small btn-soft">Çıkış</button>
           </form>
         {% else %}
-          <a class="btn btn-small btn-soft" href="{% url 'login' %}">Giriş</a>
+          <a class="btn btn-small btn-soft" href="{% url 'login' %}">Giriş yap</a>
           <a class="btn btn-small" href="{% url 'register' %}">Kayıt ol</a>
         {% endif %}
       </nav>

@@ -1,48 +1,55 @@
 {% load humanize l10n %}
-<article class="poll-card" id="poll-{{ poll.pk }}" data-vote-url="{% url 'vote' poll.pk %}">
-  <header class="poll-meta">
-    <span class="avatar avatar-{{ poll.avatar_slot }}" aria-hidden="true">{{ poll.author.username|first|upper }}</span>
-    <a class="poll-author" href="{% url 'user_polls' poll.author.username %}">@{{ poll.author.username }}</a>
-    <span class="muted">· {{ poll.created_at|naturaltime }}</span>
-    {% if poll.closed %}
-      <span class="badge badge-closed">Sonuçlandı</span>
-    {% elif poll.ends_at %}
-      <span class="badge" title="{{ poll.ends_at|date:'d.m.Y H:i' }}">⏳ {{ poll.ends_at|timeuntil }} kaldı</span>
-    {% endif %}
-  </header>
-
+<article class="poll-card {% if compact %}is-compact{% else %}is-full{% endif %}" id="poll-{{ poll.pk }}" data-vote-url="{% url 'vote' poll.pk %}" data-compact="{% if compact %}1{% else %}0{% endif %}">
   <h2 class="poll-question">
     {% if link %}<a href="{% url 'poll_detail' poll.pk %}">{{ poll.question }}</a>{% else %}{{ poll.question }}{% endif %}
   </h2>
-  {% if poll.description %}<p class="poll-desc">{{ poll.description|linebreaksbr }}</p>{% endif %}
+
+  <p class="poll-meta">
+    <a class="poll-author" href="{% url 'user_polls' poll.author.username %}">@{{ poll.author.username }}</a>
+    · {{ poll.created_at|naturaltime }}
+    {% if poll.closed %}
+      · <span class="status-closed">Kapalı</span>
+    {% elif poll.ends_at %}
+      · <span title="{{ poll.ends_at|date:'d.m.Y H:i' }}">⏳ {{ poll.ends_at|timeuntil }} kaldı</span>
+    {% endif %}
+  </p>
+
+  {% if not compact and poll.description %}<p class="poll-desc">{{ poll.description|linebreaksbr }}</p>{% endif %}
 
   <div class="poll-body">
     {% if poll.can_vote %}
       <form method="post" action="{% url 'vote' poll.pk %}" class="vote-form">
         {% csrf_token %}
-        <div class="options">
+        <div class="options{% if compact %} options-compact{% endif %}">
           {% for c in poll.choice_rows %}
             <button type="submit" name="choice" value="{{ c.id }}" class="option opt-{{ c.slot }}">{{ c.text }}</button>
           {% endfor %}
         </div>
       </form>
     {% else %}
-      <ul class="results">
-        {% for c in poll.choice_rows %}
-          <li class="result opt-{{ c.slot }}{% if c.chosen %} is-chosen{% endif %}">
-            <span class="bar" style="--p: {{ c.percent|unlocalize }}%"></span>
-            <span class="result-text">{% if c.chosen %}<span aria-label="Senin seçimin">✓</span> {% endif %}{{ c.text }}</span>
-            <span class="result-pct">%{{ c.percent|floatformat:"0" }}</span>
-          </li>
-        {% endfor %}
-      </ul>
+      {% if compact %}
+        <div class="stack" role="img" aria-label="{{ poll.stack_label }}">
+          {% for c in poll.choice_rows %}{% if c.percent %}<span class="stack-seg opt-{{ c.slot }}" style="flex: {{ c.percent|unlocalize }} 1 0%"></span>{% endif %}{% endfor %}
+        </div>
+      {% else %}
+        <ul class="results">
+          {% for c in poll.choice_rows %}
+            <li class="result opt-{{ c.slot }}{% if c.chosen %} is-chosen{% endif %}">
+              <span class="bar" style="--p: {{ c.percent|unlocalize }}%"></span>
+              <span class="result-text">{% if c.chosen %}<span aria-label="Senin seçimin">✓</span> {% endif %}{{ c.text }}</span>
+              <span class="result-pct">%{{ c.percent|floatformat:"0" }}</span>
+            </li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+      {% if poll.verdict %}<p class="verdict">{{ poll.verdict }}</p>{% endif %}
     {% endif %}
   </div>
 
   <footer class="poll-foot">
-    <span class="muted"><span class="total-votes">{{ poll.total_votes }}</span> oy</span>
+    <span class="votes-count"><span class="total-votes">{{ poll.total_votes }}</span> kişi oy verdi</span>
     <button type="button" class="share-btn" data-share-path="{% url 'poll_detail' poll.pk %}" hidden>🔗 Linki kopyala</button>
-    {% if not user.is_authenticated and not poll.closed %}
+    {% if not compact and not user.is_authenticated and not poll.closed %}
       <a class="login-hint" href="{% url 'login' %}?next={% url 'poll_detail' poll.pk %}">Oy vermek için giriş yap</a>
     {% endif %}
     {% if poll.is_owner %}

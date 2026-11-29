@@ -10,14 +10,18 @@
   </div>
 </header>
 
-{% for poll in page.object_list %}
-  {% include "polls/_poll_card.html" with link=True %}
-{% empty %}
+{% if page.object_list %}
+  <div class="poll-grid">
+    {% for poll in page.object_list %}
+      {% include "polls/_poll_card.html" with link=True compact=True %}
+    {% endfor %}
+  </div>
+{% else %}
   <section class="panel empty">
     <p class="empty-title">@{{ profile_user.username }} henüz anket açmamış.</p>
     <a class="btn" href="{% url 'feed' %}">Tüm anketler</a>
   </section>
-{% endfor %}
+{% endif %}
 
 {% include "partials/_pager.html" %}
 {% endblock %}

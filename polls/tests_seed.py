@@ -11,9 +11,9 @@ from polls.models import Poll
 class SeedDemoTests(TestCase):
     def test_creates_data_once(self):
         call_command("seed_demo", stdout=StringIO())
-        self.assertEqual(Poll.objects.count(), 5)
+        self.assertEqual(Poll.objects.count(), 8)
         call_command("seed_demo", stdout=StringIO())  # idempotent
-        self.assertEqual(Poll.objects.count(), 5)
+        self.assertEqual(Poll.objects.count(), 8)
 
     def test_refuses_non_sqlite_database(self):
         fake = {"default": {"ENGINE": "django.db.backends.postgresql"}}

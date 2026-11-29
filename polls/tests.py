@@ -267,14 +267,14 @@ class ExpiryTests(TestCase):
         close_poll(self.poll)
         self.client.force_login(self.voter)
         resp = self.client.get(self.detail_url)
-        self.assertContains(resp, "Sonuçlandı")
+        self.assertContains(resp, "Kapalı")
         self.assertContains(resp, "result-pct")
         self.assertNotContains(resp, 'class="vote-form"')
 
     def test_closed_poll_has_no_login_hint_for_guests(self):
         close_poll(self.poll)
         resp = self.client.get(self.detail_url)
-        self.assertContains(resp, "Sonuçlandı")
+        self.assertContains(resp, "Kapalı")
         self.assertNotContains(resp, "Oy vermek için giriş yap")
 
     def test_open_poll_with_deadline_shows_time_left(self):
@@ -283,7 +283,7 @@ class ExpiryTests(TestCase):
         self.client.force_login(self.voter)
         resp = self.client.get(self.detail_url)
         self.assertContains(resp, "kaldı")
-        self.assertNotContains(resp, "Sonuçlandı")
+        self.assertNotContains(resp, "Kapalı")
         self.assertContains(resp, 'class="vote-form"')  # still votable, results hidden
 
 
@@ -334,6 +334,9 @@ class FeedTabTests(TestCase):
     def test_unvoted_tab_hides_result_numbers(self):
         self.client.force_login(self.me)
         resp = self.client.get(reverse("feed"), {"sekme": "oy-vermediklerim"})
+        self.assertContains(resp, 'class="vote-form"')
+        self.assertNotContains(resp, 'class="stack"')
+        self.assertNotContains(resp, "Karar net")
         self.assertNotContains(resp, "result-pct")
 
     def test_unvoted_empty_state(self):
@@ -350,10 +353,11 @@ class FeedTabTests(TestCase):
 
     def test_tabs_listed_by_login_state(self):
         resp = self.client.get(reverse("feed"))
-        self.assertContains(resp, "En çok oylanan")
-        self.assertNotContains(resp, "Henüz oy vermediklerim")
+        self.assertContains(resp, "Popüler")
+        self.assertContains(resp, "Kapananlar")
+        self.assertNotContains(resp, "Oy vermediklerim")
         self.client.force_login(self.me)
-        self.assertContains(self.client.get(reverse("feed")), "Henüz oy vermediklerim")
+        self.assertContains(self.client.get(reverse("feed")), "Oy vermediklerim")
 
     def test_search_works_within_a_tab_and_tab_links_keep_query(self):
         resp = self.client.get(reverse("feed"), {"sekme": "populer", "q": "sessiz"})
@@ -486,6 +490,70 @@ class ShareTests(TestCase):
         for line in og:
             self.assertNotIn("%", line)
             self.assertNotIn("@example.com", line)
+
+
+class ClosedTabTests(TestCase):
+    def test_lists_only_closed_polls_most_recently_closed_first(self):
+        author = make_user("yazar")
+        open_poll = make_poll(author, question="Hâlâ açık anket")
+        older = make_poll(author, question="Önce kapanan anket")
+        newer = make_poll(author, question="Sonra kapanan anket")
+        Poll.objects.filter(pk=older.pk).update(ends_at=timezone.now() - timedelta(days=2))
+        Poll.objects.filter(pk=newer.pk).update(ends_at=timezone.now() - timedelta(hours=1))
+        future = make_poll(author, question="Süresi gelecekte anket")
+        Poll.objects.filter(pk=future.pk).update(ends_at=timezone.now() + timedelta(days=1))
+        resp = self.client.get(reverse("feed"), {"sekme": "kapananlar"})
+        self.assertEqual([p.question for p in resp.context["page"].object_list],
+                         ["Sonra kapanan anket", "Önce kapanan anket"])
+        self.assertTrue(open_poll.pk)
+
+    def test_empty_state(self):
+        self.assertContains(self.client.get(reverse("feed"), {"sekme": "kapananlar"}),
+                            "Henüz kapanan anket yok")
+
+
+class ResultBarTests(TestCase):
+    def setUp(self):
+        self.author = make_user("yazar")
+        self.poll = make_poll(self.author, texts=("Sinema", "Restoran", "Ev"))
+        a, b, c = self.poll.choices.all()
+        for i, choice in enumerate((a, a, a, a, b)):
+            Vote.objects.create(user=make_user(f"oy{i}"), poll=self.poll, choice=choice)
+
+    def test_guest_sees_stack_bar_verdict_and_count(self):
+        resp = self.client.get(reverse("feed"))
+        self.assertContains(resp, 'class="stack"')
+        self.assertContains(resp, "Sinema %80, Restoran %20, Ev %0")
+        self.assertContains(resp, "Karar net")
+        self.assertContains(resp, ">5</span> kişi oy verdi")
+
+    def test_logged_in_non_voter_gets_no_bar_or_verdict(self):
+        self.client.force_login(make_user("izleyici"))
+        resp = self.client.get(reverse("feed"))
+        self.assertNotContains(resp, 'class="stack"')
+        self.assertNotContains(resp, "Karar net")
+        self.assertNotContains(resp, "%80")
+        self.assertContains(resp, ">5</span> kişi oy verdi")  # total is still shown
+
+    def test_verdict_labels(self):
+        from .views import _verdict
+        self.assertEqual(_verdict([0, 0], 0), "Henüz oy yok")
+        self.assertEqual(_verdict([80, 20], 5), "Karar net")
+        self.assertEqual(_verdict([60, 40], 5), "Az farkla önde")
+        self.assertEqual(_verdict([30, 30, 25, 15], 20), "Kalabalık da kararsız")
+        self.assertEqual(_verdict([100], 3), "Karar net")
+
+    def test_vote_json_includes_verdict(self):
+        self.client.force_login(make_user("yeni_oyuncu"))
+        choice = self.poll.choices.first()
+        resp = self.client.post(reverse("vote", args=[self.poll.pk]), {"choice": choice.pk},
+                                headers={"x-requested-with": "XMLHttpRequest"})
+        self.assertEqual(resp.json()["verdict"], "Karar net")
+
+    def test_detail_page_still_lists_full_rows(self):
+        resp = self.client.get(reverse("poll_detail", args=[self.poll.pk]))
+        self.assertContains(resp, "result-pct")
+        self.assertContains(resp, "Karar net")
 
 
 class PrivacyTests(TestCase):

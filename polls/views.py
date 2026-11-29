@@ -22,9 +22,10 @@ PAGE_SIZE = 10
 MAX_SEARCH_LENGTH = 100
 
 TAB_LABELS = {
-    "yeni": "En yeni",
-    "populer": "En çok oylanan",
-    "oy-vermediklerim": "Henüz oy vermediklerim",
+    "yeni": "Yeni",
+    "populer": "Popüler",
+    "kapananlar": "Kapananlar",
+    "oy-vermediklerim": "Oy vermediklerim",
 }
 DEFAULT_TAB = "yeni"
 LOGIN_TABS = {"oy-vermediklerim"}
@@ -41,6 +42,23 @@ def _with_choices(queryset):
 
 def _percent(votes, total):
     return round(votes * 100 / total, 1) if total else 0
+
+
+def _verdict(percents, total):
+    """Short Turkish label describing how close the race is.
+
+    Derived from the vote distribution, so it must only be shown to people
+    who are allowed to see results.
+    """
+    if not total:
+        return "Henüz oy yok"
+    ranked = sorted(percents, reverse=True)
+    margin = ranked[0] - (ranked[1] if len(ranked) > 1 else 0)
+    if margin >= 30:
+        return "Karar net"
+    if margin >= 10:
+        return "Az farkla önde"
+    return "Kalabalık da kararsız"
 
 
 def _prepare(polls, user):
@@ -80,6 +98,15 @@ def _prepare(polls, user):
             }
             for i, c in enumerate(choices)
         ]
+        if poll.show_results:
+            percents = [row["percent"] for row in poll.choice_rows]
+            poll.verdict = _verdict(percents, total)
+            poll.stack_label = ", ".join(
+                f"{row['text']} %{round(row['percent'])}" for row in poll.choice_rows
+            )
+        else:
+            poll.verdict = None
+            poll.stack_label = None
     return polls
 
 
@@ -112,6 +139,8 @@ def feed(request):
         polls = polls.filter(question__icontains=q)
     if tab == "populer":
         polls = polls.annotate(total=Count("votes")).order_by("-total", "-created_at")
+    elif tab == "kapananlar":
+        polls = polls.filter(ends_at__lte=timezone.now()).order_by("-ends_at")
     elif tab == "oy-vermediklerim":
         # Only polls that can still be voted on.
         polls = polls.exclude(votes__user=request.user).filter(
@@ -173,15 +202,17 @@ def _results_payload(poll_id, user_choice_id):
     poll = _with_choices(Poll.objects.filter(pk=poll_id)).get()
     choices = list(poll.choices.all())
     total = sum(c.vote_count for c in choices)
+    rows = [
+        {"id": c.id, "text": c.text, "votes": c.vote_count,
+         "percent": _percent(c.vote_count, total)}
+        for c in choices
+    ]
     return {
         "ok": True,
         "total_votes": total,
         "user_choice_id": user_choice_id,
-        "choices": [
-            {"id": c.id, "text": c.text, "votes": c.vote_count,
-             "percent": _percent(c.vote_count, total)}
-            for c in choices
-        ],
+        "verdict": _verdict([r["percent"] for r in rows], total),
+        "choices": rows,
     }
 
 

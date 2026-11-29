@@ -12,8 +12,8 @@
   <meta name="twitter:card" content="summary">
 {% endblock %}
 {% block content %}
-  <p><a class="back" href="{% url 'feed' %}">← Tüm anketler</a></p>
-  {% include "polls/_poll_card.html" with link=False %}
+  <p class="detail-back"><a class="back" href="{% url 'feed' %}">← Tüm anketler</a></p>
+  {% include "polls/_poll_card.html" with link=False compact=False %}
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'js/vote.js' %}" defer></script>

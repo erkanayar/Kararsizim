@@ -56,10 +56,18 @@ class Command(BaseCommand):
                            ends_at=now - timedelta(hours=2))
         make_poll(ayse, "Kahve mi çay mı?", ["Kahve", "Çay"])
         make_poll(deniz, "Yeni telefon: hangisi?", ["iPhone", "Samsung", "Xiaomi"])
+        pet = make_poll(ayse, "Yeni evcil hayvan hangisi olmalı?",
+                        ["Kedi", "Köpek", "Kuş", "Balık"])
+        gym = make_poll(deniz, "Spor salonuna mı yürüyüşe mi gitsem?", ["Spor salonu", "Yürüyüş"])
+        show = make_poll(can, "Akşam dizisi mi film mi izlesek?", ["Dizi", "Film", "Belgesel"])
 
         Vote.objects.create(user=can, poll=cinema, choice=cinema.choices.first())
         Vote.objects.create(user=deniz, poll=cinema, choice=cinema.choices.first())
         Vote.objects.create(user=deniz, poll=dinner, choice=dinner.choices.first())
         Vote.objects.create(user=ayse, poll=dinner, choice=dinner.choices.last())
+        for poll, picks in ((pet, (0, 1, 3)), (gym, (0, 0)), (show, (0, 1, 2))):
+            for user, index in zip((ayse, can, deniz), picks):
+                if user != poll.author:
+                    Vote.objects.create(user=user, poll=poll, choice=poll.choices.all()[index])
 
         self.stdout.write(self.style.SUCCESS("Demo users and polls created."))

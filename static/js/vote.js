@@ -14,7 +14,25 @@
     return node;
   }
 
-  function renderResults(card, data) {
+  // Compact (feed) cards show a stacked bar, the detail page shows full rows.
+  // Keep both in sync with templates/polls/_poll_card.html.
+  function buildStack(data) {
+    const stack = el("div", "stack");
+    stack.setAttribute("role", "img");
+    stack.setAttribute(
+      "aria-label",
+      data.choices.map(function (c) { return c.text + " %" + Math.round(c.percent); }).join(", ")
+    );
+    data.choices.forEach(function (c, i) {
+      if (!c.percent) return;
+      const seg = el("span", "stack-seg opt-" + ((i % 5) + 1));
+      seg.style.flex = c.percent + " 1 0%";
+      stack.appendChild(seg);
+    });
+    return stack;
+  }
+
+  function buildRows(data) {
     const list = el("ul", "results");
     data.choices.forEach(function (c, i) {
       const chosen = c.id === data.user_choice_id;
@@ -26,7 +44,14 @@
       li.append(bar, text, pct);
       list.appendChild(li);
     });
-    card.querySelector(".poll-body").replaceChildren(list);
+    return list;
+  }
+
+  function renderResults(card, data) {
+    const compact = card.dataset.compact === "1";
+    const nodes = [compact ? buildStack(data) : buildRows(data)];
+    if (data.verdict) nodes.push(el("p", "verdict", data.verdict));
+    card.querySelector(".poll-body").replaceChildren(...nodes);
     const total = card.querySelector(".total-votes");
     if (total) total.textContent = data.total_votes;
   }

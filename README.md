@@ -33,7 +33,8 @@ Yerel geliştirme için `.env` dosyasında `DJANGO_DEBUG=True` olmalı.
 ## Testler
 
 ```powershell
-python manage.py test
+python manage.py test                       # tümü, ~4-6 dk (testler her zaman SQLite kullanır)
+python manage.py test polls.tests.ClosedTabTests   # yalnızca bir test sınıfı
 ```
 
 ## Ortam değişkenleri
@@ -45,6 +46,11 @@ python manage.py test
 | `DATABASE_URL` | Supabase transaction pooler adresi (port 6543); boşsa SQLite |
 | `ALLOWED_HOSTS` | Virgülle ayrılmış |
 | `CSRF_TRUSTED_ORIGINS` | Virgülle ayrılmış |
+| `EMAIL_HOST` | Şifre sıfırlama e-postaları için SMTP sunucusu (ör. `smtp.gmail.com`). Boşsa e-postalar terminale yazılır ve `DEBUG` kapalıyken şifre sıfırlama kapalı kalır |
+| `EMAIL_PORT` | Varsayılan `587` (TLS) |
+| `EMAIL_HOST_USER` | Gönderen hesap (Gmail adresi) |
+| `EMAIL_HOST_PASSWORD` | Gmail **uygulama şifresi** (16 harf, boşluksuz); hesap parolası değil |
+| `DEFAULT_FROM_EMAIL` | Görünen gönderen, ör. `Kararsızım <adres@gmail.com>` |
 
 ## Deployment (Supabase + Vercel)
 

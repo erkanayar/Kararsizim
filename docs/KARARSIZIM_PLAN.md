@@ -115,6 +115,7 @@ kararsizim/
 | `email` | EmailField | **Benzersiz**, zorunlu, küçük harfe çevrilerek kaydedilir |
 | `password` | (Django hash) | Django parola doğrulayıcıları açık (min. 8 karakter) |
 | `date_joined` | DateTimeField | otomatik |
+| `bio` | CharField(300) | *(Faz 4'te eklendi)* İsteğe bağlı, herkese açık profil yazısı; formlar en fazla **150** karakter kabul eder (sütun eski 300 sınırından kalan metinler kesilmesin diye 300) |
 
 - `USERNAME_FIELD = "email"` → giriş **e-posta + parola** ile yapılır.
 - `REQUIRED_FIELDS = ["username"]`
@@ -167,6 +168,9 @@ kararsizim/
 | `/kayit/` | `register` | Sadece misafir | Kullanıcı adı + e-posta + parola + parola tekrar |
 | `/giris/` | `login` | Sadece misafir | E-posta + parola |
 | `/cikis/` | `logout` | Giriş gerekli, POST | Çıkış |
+| `/ayarlar/` | `account_settings` | Giriş gerekli | *(Faz 4)* Kullanıcı adı ve parola değiştirme |
+| `/profil-yazisi/` | `bio_update` | Giriş gerekli, POST | *(Faz 4)* Profil sayfasındaki yerinde düzenleme formunun kaydı |
+| `/sifremi-unuttum/` | `password_reset` | Herkes | *(Faz 4)* E-posta ile sıfırlama linki ister; ardından `/sifremi-unuttum/gonderildi/`, `/sifre-sifirla/<uid>/<token>/`, `/sifre-sifirla/tamam/` |
 | `/admin/` | Django admin | Superuser | Hızlı yönetim için |
 
 - Giriş gerektiren sayfaya misafir girerse `/giris/?next=...` yönlendirmesi.
@@ -332,9 +336,10 @@ CSRF_TRUSTED_ORIGINS=https://*.vercel.app
 
 ### FAZ 4 — Güvenlik ve Ölçek *(fikir listesi)*
 - Oy ve anket oluşturma için hız sınırı (rate limit)
-- Şifre sıfırlama ve e-posta doğrulama *(şifre sıfırlama yapıldı: e-postayla link, 5 dakika geçerli; canlıda SMTP ayarlanınca açılır)*
+- Şifre sıfırlama ve e-posta doğrulama *(şifre sıfırlama yapıldı: e-postayla link, 5 dakika geçerli, canlıda Gmail SMTP ile çalışıyor; parola değişince bildirim maili gider. E-posta doğrulama yapılmadı)*
 - *(yapıldı)* Giriş kilidi: aynı IP'den 5 hatalı parola → 5 dakika giriş yok
-- *(yapıldı)* Ayarlar sayfası: kullanıcı adı ve parola değiştirme (parola değişince bildirim maili), isteğe bağlı 150 karakterlik herkese açık profil yazısı
+- *(yapıldı)* Ayarlar sayfası: kullanıcı adı ve parola değiştirme (parola değişince bildirim maili), isteğe bağlı 150 karakterlik herkese açık profil yazısı (profil sayfasında yerinde düzenlenir, kayıtta da yazılabilir), sağ üstte avatar menüsü
+- *(yapıldı)* Kapanan anketler yalnızca "Kapananlar" sekmesinde listelenir (detay ve profil sayfalarında görünmeye devam eder)
 - Uygunsuz içerik bildirme ve basit moderasyon
 - Sorgu optimizasyonu (`select_related` / `prefetch_related`), sayaç önbelleği
 

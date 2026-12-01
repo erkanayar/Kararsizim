@@ -3,7 +3,7 @@
 > Bu belge, uygulamayı canlıya alacak yeni bir oturum için yazıldı. Önce [CLAUDE.md](../CLAUDE.md) ve [KARARSIZIM_PLAN.md](KARARSIZIM_PLAN.md) okunmalı.
 > **Hiçbir sır (parola, `DATABASE_URL`, `DJANGO_SECRET_KEY`) bu belgeye, commit'e veya sohbete yazılmaz.** Sırları kullanıcı kendisi Vercel formuna girer.
 
-Son güncelleme: 2026-11-30 · Son commit: `fa16710` (GitHub `erkanayar/Kararsizim`, dal `main`).
+Son güncelleme: 2026-12-02 · GitHub `erkanayar/Kararsizim`, dal `main`.
 
 ## Uygulamanın durumu
 
@@ -12,10 +12,10 @@ Son güncelleme: 2026-11-30 · Son commit: `fa16710` (GitHub `erkanayar/Kararsiz
 | Faz 1 (yerel prototip) | Bitti |
 | Faz 3 (arama, kullanıcı sayfası, paylaşım, sekmeler, bitiş süresi, karanlık mod) | Bitti |
 | Ek özellikler | Ziyaretçi oyu (çerezle), anketi erken kapatma, Türkçe hata sayfaları, referans görsele göre yeni arayüz |
-| Faz 2 (Supabase + Vercel) | **Canlıda** (2026-11-30): https://kararsizim-app-seven.vercel.app · kalan: superuser |
-| Faz 4 (hız sınırı, şifre sıfırlama/e-posta doğrulama, içerik bildirme, sorgu optimizasyonu) | Başlanmadı |
+| Faz 2 (Supabase + Vercel) | **Canlıda** (2026-11-30): https://kararsizim-app-seven.vercel.app |
+| Faz 4 (güvenlik ve hesap) | **Devam ediyor.** Yapıldı: e-postayla şifre sıfırlama (5 dk geçerli link, canlıda Gmail ile çalışıyor), parola değişince bildirim maili, giriş kilidi (IP başına 5 hata → 5 dk), ayarlar sayfası (kullanıcı adı / parola), avatar menüsü, 150 karakterlik profil yazısı, kapanan anketlerin yalnızca "Kapananlar" sekmesinde görünmesi. Kalan: aşağıdaki "Sonra" bölümü |
 
-116 test geçiyor (`manage.py test`, her zaman SQLite kullanır, ~3 dk).
+167 test geçiyor (`manage.py test`, her zaman SQLite kullanır, ~4-6 dk).
 
 ## Kurulum adımları ve durumu
 
@@ -30,7 +30,7 @@ Parola girmeyi gerektirdiği için **kullanıcı** çalıştırır: `.venv\Scrip
 ### 3. Vercel projesi (bitti, kullanıcı panelden kurdu)
 - **Vercel MCP şu ana kadar çalışmadı:** hesabın ekibi (`erkan12`, `team_q5pHX59sBIqEdn0ma4yh2mo7`) için `authorize_team_access` onayına rağmen sürekli 403 döndü. 2026-11-30'da da aynı. Proje: `kararsizim-app` (`prj_Ev60GEOxui3pEop5RpQMsfRLJqEK`), production adresi `kararsizim-app-seven.vercel.app`, `main` dalını izler.
 - Framework "Django" algılanmalı. Python 3.13 `.python-version` ile sabit.
-- Production ortamında şu 5 değişken tanımlı (Secret tipi; değer Value kutusuna **yalnızca değer** olarak girilir, `AD=` öneki veya tırnak olmadan). Değerler yerelde gitignore'daki `.env.vercel` dosyasında:
+- Production ortamında şu 9 değişken tanımlı (Secret tipi; değer Value kutusuna **yalnızca değer** olarak girilir, `AD=` öneki veya tırnak olmadan). Değerler yerelde gitignore'daki `.env.vercel` dosyasında:
 
 | Ad | Değer |
 |---|---|
@@ -39,6 +39,10 @@ Parola girmeyi gerektirdiği için **kullanıcı** çalıştırır: `.venv\Scrip
 | `DATABASE_URL` | Supabase **transaction pooler** adresi, port **6543** (`aws-0-ap-northeast-1.pooler.supabase.com`), kullanıcı `postgres.<proje_ref>` |
 | `ALLOWED_HOSTS` | `.vercel.app` |
 | `CSRF_TRUSTED_ORIGINS` | `https://*.vercel.app` |
+| `EMAIL_HOST` | `smtp.gmail.com` (2026-12-01'de eklendi) |
+| `EMAIL_HOST_USER` | kullanıcının Gmail adresi |
+| `EMAIL_HOST_PASSWORD` | o hesabın Gmail **uygulama şifresi** (yalnızca kullanıcıda) |
+| `DEFAULT_FROM_EMAIL` | `Kararsızım <aynı Gmail adresi>` |
 
 Supabase projesi: `kararsizim`, referans `cvtopppemavsjqdonath` (bölge `ap-northeast-1`). Vercel'e girilecek `DATABASE_URL`, `.env`'deki değerin aynısıdır. Parola yalnızca kullanıcıda. Eski proje `lascxpcfjwxirgxksjnm` artık kullanılmıyor.
 
@@ -71,4 +75,4 @@ Fonksiyon varsayılan bölgede (ABD), veritabanı Tokyo'da; ana sayfa ~1,5 sn. V
 - Parolayı veya `DATABASE_URL`'i asla yazdırma (gerekirse `sed -E 's#(://[^:]+:)[^@]*@#\1***@#'` ile maskele).
 
 ## Sonra
-Faz 4: giriş kilidi (IP başına 5 hata → 5 dk) ve şifre sıfırlama (5 dk geçerli link) yazıldı. Şifre sıfırlama canlıda `EMAIL_HOST` ayarlanana kadar kapalı: önerilen sağlayıcı uygulamaya ayrılmış bir Gmail hesabı + uygulama şifresi (`.env.example`'daki `EMAIL_*` değişkenleri Vercel'e eklenir). Giriş kilidinin canlıda gerçek IP'yi gördüğünü doğrula: bir hatalı girişten sonra admin'de "Login attempts" satırının anahtarı kendi genel IP'n olmalı (10.x/127.x gibi bir iç adres değil). Kalanlar: oy verme ve kayıt için hız sınırı (ziyaretçi oyu çerez silinerek aşılabiliyor), şifre sıfırlama isteklerine sınır, e-posta doğrulama, içerik bildirme, sorgu optimizasyonu.
+Faz 4'te yapılanlar yukarıdaki tabloda. Şifre sıfırlama canlıda Gmail SMTP ile çalışıyor (kullanıcı 2026-12-01'de uçtan uca denedi). Henüz doğrulanmadı: giriş kilidinin canlıda gerçek IP'yi gördüğü: bir hatalı girişten sonra admin'de "Login attempts" satırının anahtarı kendi genel IP'n olmalı (10.x/127.x gibi bir iç adres değil). Ayrıca önerildi ama karar verilmedi: Vercel'de `ALLOWED_HOSTS`/`CSRF_TRUSTED_ORIGINS` değerlerini tam alan adına daraltmak, testlerde hızlı parola hash'i (tam paketi ~30-60 sn'ye indirir). Kalanlar: oy verme ve kayıt için hız sınırı (ziyaretçi oyu çerez silinerek aşılabiliyor), şifre sıfırlama isteklerine sınır, e-posta doğrulama, içerik bildirme, sorgu optimizasyonu.

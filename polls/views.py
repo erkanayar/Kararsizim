@@ -121,8 +121,10 @@ def _prepare(polls, request):
         # Once a poll is closed nobody can vote, so results are no longer
         # withheld from people who skipped it.
         poll.can_vote = not poll.has_voted and not poll.closed
-        poll.show_results = not poll.can_vote
         poll.is_owner = user.is_authenticated and poll.author_id == user.id
+        # The author sees the percentages of their own poll even before voting
+        # (user's decision); everyone else who may still vote sees none.
+        poll.show_results = not poll.can_vote or poll.is_owner
         poll.choice_rows = [
             {
                 "id": c.id,

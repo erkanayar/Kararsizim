@@ -170,6 +170,49 @@ class ResultVisibilityTests(TestCase):
         self.assertContains(resp, "result-pct")
         self.assertContains(resp, "is-chosen")
 
+    # The author sees percentages of their own open poll before voting.
+
+    def test_author_sees_percentages_and_can_still_vote(self):
+        self.client.force_login(self.author)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, 'class="vote-form"')
+        self.assertContains(resp, '<span class="option-pct">%100</span>')  # 1 of 1 vote
+        self.assertContains(resp, '<span class="option-pct">%0</span>')
+        self.assertContains(resp, "Karar net")
+        self.assertContains(resp, "anketin sahibi olarak görüyorsun")
+        self.assertEqual(self.client.post(reverse("vote", args=[self.poll.pk]),
+                                          {"choice": self.a.pk}).status_code, 302)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, "result-pct")  # normal results after voting
+        self.assertNotContains(resp, 'class="vote-form"')
+        self.assertNotContains(resp, "anketin sahibi olarak")
+
+    def test_author_sees_percentages_on_feed_cards(self):
+        self.client.force_login(self.author)
+        resp = self.client.get(reverse("feed"))
+        self.assertContains(resp, '<span class="option-pct">%100</span>')
+        self.assertNotContains(resp, "anketin sahibi olarak")  # note is detail-only
+
+    def test_nobody_else_sees_percentages_before_voting(self):
+        others_poll = make_poll(self.other, question="Başkasının anketi?")
+        Vote.objects.create(user=self.voter, poll=others_poll, choice=others_poll.choices.first())
+        for login in (None, self.other, self.author):
+            if login:
+                self.client.force_login(login)
+            else:
+                self.client.logout()
+            # The author of self.poll must not see percentages of someone else's poll,
+            # and nobody but the author sees them for self.poll.
+            target = others_poll if login in (None, self.author) else self.poll
+            resp = self.client.get(reverse("poll_detail", args=[target.pk]))
+            self.assertContains(resp, 'class="vote-form"')
+            self.assertNotContains(resp, "option-pct")
+            self.assertNotContains(resp, "%100")
+            self.assertNotContains(resp, "Karar net")
+        self.client.logout()
+        self.assertNotContains(self.client.get(reverse("feed")), "option-pct")
+        self.assertNotContains(self.client.get(self.url), "option-pct")
+
 
 class DeleteTests(TestCase):
     def setUp(self):

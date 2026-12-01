@@ -238,6 +238,16 @@ small { display: block; }
 .option::before { content: ""; width: .6rem; height: .6rem; border-radius: 50%; background: var(--c); flex: none; }
 .option:hover { border-color: var(--c); background: var(--bg); }
 .option:disabled { opacity: .6; cursor: wait; }
+/* author's view of an open poll they have not voted on: options + percentages */
+.option.has-pct { position: relative; overflow: hidden; }
+.option.has-pct[style]::after {
+  content: ""; position: absolute; inset: 0 auto 0 0; width: var(--p); z-index: 0;
+  background: var(--c); opacity: .14; pointer-events: none;
+}
+.option-text, .option-pct { position: relative; z-index: 1; }
+.option-pct { margin-left: auto; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--text-muted); }
+.options-compact .option-pct { margin-left: .35rem; font-size: .8rem; }
+.owner-note { font-size: .85rem; margin: .5rem 0 0; }
 .options-compact { flex-direction: row; flex-wrap: wrap; gap: .4rem; position: relative; z-index: 1; }
 .options-compact .option { width: auto; padding: .3rem .75rem; font-size: .85rem; border-radius: 999px; }
 

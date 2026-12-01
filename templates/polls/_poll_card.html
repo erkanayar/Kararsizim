@@ -22,10 +22,15 @@
         {% csrf_token %}
         <div class="options{% if compact %} options-compact{% endif %}">
           {% for c in poll.choice_rows %}
-            <button type="submit" name="choice" value="{{ c.id }}" class="option opt-{{ c.slot }}">{{ c.text }}</button>
+            {# Only the author can get here with results visible (see _prepare). #}
+            <button type="submit" name="choice" value="{{ c.id }}" class="option opt-{{ c.slot }}{% if poll.show_results %} has-pct{% endif %}"{% if poll.show_results and not compact %} style="--p: {{ c.percent|unlocalize }}%"{% endif %}><span class="option-text">{{ c.text }}</span>{% if poll.show_results %}<span class="option-pct">%{{ c.percent|floatformat:"0" }}</span>{% endif %}</button>
           {% endfor %}
         </div>
       </form>
+      {% if poll.show_results and not compact %}
+        {% if poll.verdict %}<p class="verdict">{{ poll.verdict }}</p>{% endif %}
+        <p class="owner-note muted">Oy oranlarını anketin sahibi olarak görüyorsun. İstersen sen de oy verebilirsin.</p>
+      {% endif %}
     {% else %}
       {% if compact %}
         <div class="stack" role="img" aria-label="{{ poll.stack_label }}">

@@ -45,7 +45,7 @@
   </header>
 
   <main class="container">
-    {% if messages %}
+    {% if request.headers.x_live_update != "1" and messages %}
       <ul class="messages" role="status">
         {% for message in messages %}
           <li class="message message-{{ message.level_tag }}">{{ message }}</li>

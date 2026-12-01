@@ -340,6 +340,7 @@ CSRF_TRUSTED_ORIGINS=https://*.vercel.app
 - *(yapıldı)* Giriş kilidi: aynı IP'den 5 hatalı parola → 5 dakika giriş yok
 - *(yapıldı)* Ayarlar sayfası: kullanıcı adı ve parola değiştirme (parola değişince bildirim maili), isteğe bağlı 150 karakterlik herkese açık profil yazısı (profil sayfasında yerinde düzenlenir, kayıtta da yazılabilir), sağ üstte avatar menüsü
 - *(yapıldı)* Kapanan anketler yalnızca "Kapananlar" sekmesinde listelenir (detay ve profil sayfalarında görünmeye devam eder)
+- *(yapıldı)* Canlı güncelleme: sayfa yenilenmeden yeni anketler ve yeni oylar görünür (dakikada bir kontrol, sekme görünürken ve son 5 dakikada etkileşim varken; ücretsiz sürüm limitleri için seyrek tutuldu)
 - *(yapıldı)* Anketin sahibi kendi anketinin oy yüzdelerini oy vermeden de görür (oy butonları kalır, isterse oy verebilir); başka kimse oy vermeden yüzde göremez
 - Uygunsuz içerik bildirme ve basit moderasyon
 - Sorgu optimizasyonu (`select_related` / `prefetch_related`), sayaç önbelleği

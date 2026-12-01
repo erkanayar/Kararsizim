@@ -1,0 +1,158 @@
+// Keeps feed, profile and poll pages current without a manual refresh.
+//
+// Every minute (only while the tab is visible and the visitor has touched the
+// page in the last 5 minutes) it fetches this same URL again and swaps in what
+// changed. Coming back to the tab checks right away. The server renders that HTML exactly as for
+// a normal page view, so the "no results before you vote" rules apply
+// unchanged and no new data path exists.
+//  - A card that already exists is replaced in place (new vote counts, closed
+//    polls, "x minutes ago"), unless the visitor is voting on it right now.
+//  - New or removed polls change the list itself. That is swapped in at once
+//    when the visitor is at the top of an idle page; otherwise a "Yeni
+//    anketler var" button appears so nothing jumps under their cursor.
+(function () {
+  const INTERVAL = 60000;        // user's decision: once a minute
+  const MAX_INTERVAL = 300000;   // back-off ceiling while failing
+  const MIN_GAP = 5000;          // never two checks closer than this
+  const IDLE_LIMIT = 300000;     // stop after 5 minutes without any interaction
+
+  const area = document.getElementById("live-area");
+  const cards = function () { return document.querySelectorAll(".poll-card"); };
+  if (!area && !cards().length) return;
+
+  let delay = INTERVAL;
+  let timer = null;
+  let lastRun = 0;
+  let running = false;
+  let stopped = false;
+  let paused = false;            // idle: waiting for the next interaction
+  let lastActivity = Date.now();
+
+  // Same markup minus the per-render CSRF token, so unchanged cards compare equal.
+  function signature(node) {
+    const copy = node.cloneNode(true);
+    copy.querySelectorAll("input[name=csrfmiddlewaretoken]").forEach(function (i) { i.remove(); });
+    return copy.innerHTML;
+  }
+
+  function busy(card) {
+    return !!card.querySelector(".option:disabled");
+  }
+
+  function showShareButtons(root) {
+    root.querySelectorAll(".share-btn").forEach(function (b) { b.hidden = false; });
+  }
+
+  function pageIsIdle() {
+    if (window.scrollY > 120) return false;
+    const active = document.activeElement;
+    if (active && active !== document.body && area && area.contains(active)) return false;
+    return !Array.from(cards()).some(busy);
+  }
+
+  function ids(root) {
+    return Array.from(root.querySelectorAll(".poll-card")).map(function (c) { return c.id; }).join(",");
+  }
+
+  function swapArea(fresh) {
+    area.innerHTML = fresh.innerHTML;
+    showShareButtons(area);
+  }
+
+  function showBanner(fresh) {
+    let banner = area.querySelector(".live-banner");
+    if (!banner) {
+      banner = document.createElement("button");
+      banner.type = "button";
+      banner.className = "live-banner";
+      banner.textContent = "Yeni anketler var · Göster";
+      area.prepend(banner);
+    }
+    banner.onclick = function () {
+      swapArea(fresh);
+      window.scrollTo({ top: 0 });
+    };
+  }
+
+  function apply(doc) {
+    const freshArea = doc.getElementById("live-area");
+
+    // Decide about the list itself (new / removed polls, empty state, pager)
+    // first, while the fetched document is still untouched.
+    const listChanged = !!(area && freshArea && ids(area) !== ids(freshArea));
+    if (listChanged && pageIsIdle()) {
+      swapArea(freshArea);
+      return;
+    }
+
+    // Cards that exist on both sides: update in place (copies, so `doc` stays intact).
+    const oldById = {};
+    cards().forEach(function (c) { oldById[c.id] = c; });
+    doc.querySelectorAll(".poll-card").forEach(function (fresh) {
+      const old = oldById[fresh.id];
+      if (!old || busy(old) || signature(old) === signature(fresh)) return;
+      const copy = fresh.cloneNode(true);
+      old.replaceWith(copy);
+      showShareButtons(copy);
+    });
+
+    // Visitor is scrolled down or busy: offer the new list instead of jumping.
+    if (listChanged) showBanner(freshArea);
+  }
+
+  function poll() {
+    if (stopped || running || paused || document.visibilityState !== "visible") return;
+    if (Date.now() - lastActivity > IDLE_LIMIT) { paused = true; return; }  // forgotten tab
+    running = true;
+    lastRun = Date.now();
+    fetch(window.location.href, {
+      credentials: "same-origin",
+      cache: "no-store",
+      // Tells the server not to show (and use up) pending flash messages.
+      headers: { "X-Live-Update": "1" },
+    })
+      .then(function (res) {
+        if (res.status === 404 || res.redirected) { stopped = true; return null; }  // poll gone / renamed
+        if (!res.ok) throw new Error("bad status");
+        return res.text();
+      })
+      .then(function (html) {
+        if (!html) return;
+        apply(new DOMParser().parseFromString(html, "text/html"));
+        delay = INTERVAL;
+      })
+      .catch(function () {
+        delay = Math.min(delay * 2, MAX_INTERVAL);  // back off while offline or failing
+      })
+      .finally(function () {
+        running = false;
+        schedule();
+      });
+  }
+
+  function schedule() {
+    window.clearTimeout(timer);
+    if (!stopped) timer = window.setTimeout(poll, delay);
+  }
+
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible" && Date.now() - lastRun > MIN_GAP) {
+      window.clearTimeout(timer);
+      poll();
+    }
+  });
+
+  // Any interaction counts as "still here"; the first one after a pause resumes.
+  function touched() {
+    lastActivity = Date.now();
+    if (paused) {
+      paused = false;
+      if (Date.now() - lastRun > MIN_GAP) poll(); else schedule();
+    }
+  }
+  ["pointerdown", "pointermove", "keydown", "scroll", "touchstart"].forEach(function (name) {
+    document.addEventListener(name, touched, { passive: true });
+  });
+
+  schedule();
+})();

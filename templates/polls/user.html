@@ -29,6 +29,7 @@
   </details>
 {% endif %}
 
+<div id="live-area">
 {% if page.object_list %}
   <div class="poll-grid">
     {% for poll in page.object_list %}
@@ -43,10 +44,12 @@
 {% endif %}
 
 {% include "partials/_pager.html" %}
+</div>
 {% endblock %}
 {% block scripts %}
 <script src="{% static 'js/vote.js' %}" defer></script>
 <script src="{% static 'js/share.js' %}" defer></script>
+<script src="{% static 'js/live-update.js' %}" defer></script>
 {% if bio_form %}
 <script src="{% static 'js/char-counter.js' %}" defer></script>
 <script src="{% static 'js/bio-edit.js' %}" defer></script>

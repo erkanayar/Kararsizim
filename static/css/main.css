@@ -355,3 +355,12 @@ small { display: block; }
 .bio-actions { display: flex; gap: .5rem; margin-top: .75rem; }
 .char-count { text-align: right; }
 .char-count.is-full { color: var(--danger); }
+
+/* "new polls" pill shown by live-update.js when the list changed under a scrolled/busy page */
+.live-banner {
+  position: sticky; top: 4.2rem; z-index: 5; display: block; margin: 0 auto 1rem;
+  padding: .45rem 1.1rem; border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--primary); color: #fff; font: inherit; font-weight: 600; font-size: .9rem;
+  box-shadow: var(--shadow-hover);
+}
+.live-banner:hover { background: var(--primary-hover); }

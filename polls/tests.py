@@ -928,3 +928,78 @@ class NulByteTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertContains(resp, "Seçeneklerde geçersiz karakter var.")
         self.assertFalse(Poll.objects.filter(question="Hangisi daha iyi?").exists())
+
+
+class LiveUpdateTests(TestCase):
+    """The page re-fetches itself in the background (static/js/live-update.js).
+
+    That request must change nothing a normal page view would not, and must not
+    reveal results early or use up the visitor's pending flash messages.
+    """
+    live = {"HTTP_X_LIVE_UPDATE": "1"}
+
+    def setUp(self):
+        self.author = make_user("yazar")
+        self.voter = make_user("oyuncu")
+        self.poll = make_poll(self.author)
+        self.a = self.poll.choices.first()
+        Vote.objects.create(user=self.voter, poll=self.poll, choice=self.a)
+        self.url = reverse("poll_detail", args=[self.poll.pk])
+
+    def test_pages_load_the_script_and_have_a_live_area(self):
+        feed = self.client.get(reverse("feed")).content.decode()
+        self.assertIn("live-update.js", feed)
+        self.assertIn('id="live-area"', feed)
+        profile = self.client.get("/@yazar/").content.decode()
+        self.assertIn("live-update.js", profile)
+        self.assertIn('id="live-area"', profile)
+        self.assertIn("live-update.js", self.client.get(self.url).content.decode())
+
+    def test_script_is_not_on_other_pages(self):
+        self.client.force_login(self.author)
+        for name in ("account_settings", "poll_create"):
+            self.assertNotContains(self.client.get(reverse(name)), "live-update.js")
+
+    def test_background_fetch_does_not_use_up_flash_messages(self):
+        other = make_poll(self.author, question="İkinci anket mi?")
+        self.client.force_login(make_user("yeni_oyuncu"))
+        self.client.post(reverse("vote", args=[other.pk]), {"choice": other.choices.first().pk})
+        # A background refresh (e.g. from another tab) comes first...
+        self.assertNotContains(self.client.get(self.url, **self.live), "Oyun alındı")
+        # ...and the visitor's own next page view still shows the message.
+        self.assertContains(self.client.get(self.url), "Oyun alındı")
+        self.assertNotContains(self.client.get(self.url), "Oyun alındı")  # shown once
+
+    def test_background_fetch_hides_results_like_a_normal_view(self):
+        other = make_user("gozlemci")
+        for login in (None, other):
+            if login:
+                self.client.force_login(login)
+            else:
+                self.client.logout()
+            for kwargs in ({}, self.live):
+                for url in (self.url, reverse("feed"), "/@yazar/"):
+                    resp = self.client.get(url, **kwargs)
+                    self.assertContains(resp, 'class="vote-form"')
+                    self.assertNotContains(resp, "result-pct")
+                    self.assertNotContains(resp, "option-pct")
+                    self.assertNotContains(resp, "Karar net")
+
+    def test_background_fetch_shows_voter_and_author_what_they_may_see(self):
+        self.client.force_login(self.voter)
+        self.assertContains(self.client.get(self.url, **self.live), "result-pct")
+        self.client.force_login(self.author)
+        self.assertContains(self.client.get(self.url, **self.live), "option-pct")
+
+    def test_new_vote_shows_up_on_the_next_background_fetch(self):
+        self.client.force_login(self.voter)
+        before = self.client.get(self.url, **self.live).content.decode()
+        self.assertIn(">1</span> kişi oy verdi", before)
+        Vote.objects.create(user=self.author, poll=self.poll, choice=self.a)
+        after = self.client.get(self.url, **self.live).content.decode()
+        self.assertIn(">2</span> kişi oy verdi", after)
+
+    def test_new_poll_shows_up_in_the_live_area(self):
+        self.assertNotContains(self.client.get(reverse("feed"), **self.live), "Yepyeni anket mi?")
+        make_poll(self.author, question="Yepyeni anket mi?")
+        self.assertContains(self.client.get(reverse("feed"), **self.live), "Yepyeni anket mi?")

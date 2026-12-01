@@ -172,16 +172,18 @@ def feed(request):
     polls = Poll.objects.all()
     if q:
         polls = polls.filter(question__icontains=q)
+    now = timezone.now()
+    if tab == "kapananlar":
+        polls = polls.filter(ends_at__lte=now).order_by("-ends_at")
+    else:
+        # Closed polls only appear under "Kapananlar" (user's decision).
+        polls = polls.filter(Q(ends_at__isnull=True) | Q(ends_at__gt=now))
     if tab == "populer":
         polls = polls.annotate(total=Count("votes")).order_by("-total", "-created_at")
-    elif tab == "kapananlar":
-        polls = polls.filter(ends_at__lte=timezone.now()).order_by("-ends_at")
     elif tab == "oy-vermediklerim":
-        # Only polls that can still be voted on.
         own_votes = _own_votes_q(request)
         if own_votes is not None:
             polls = polls.exclude(pk__in=Vote.objects.filter(own_votes).values("poll_id"))
-        polls = polls.filter(Q(ends_at__isnull=True) | Q(ends_at__gt=timezone.now()))
 
     tabs = [
         {"key": key, "label": label, "active": key == tab,

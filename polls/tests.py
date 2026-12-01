@@ -755,6 +755,32 @@ class ClosedTabTests(TestCase):
         self.assertContains(self.client.get(reverse("feed"), {"sekme": "kapananlar"}),
                             "Henüz kapanan anket yok")
 
+    def test_closed_polls_only_appear_under_closed_tab(self):
+        author = make_user("yazar")
+        make_poll(author, question="Açık anket")
+        make_poll(author, question="Süreli açık anket")
+        Poll.objects.filter(question="Süreli açık anket").update(
+            ends_at=timezone.now() + timedelta(hours=1))
+        closed = close_poll(make_poll(author, question="Kapanmış anket"))
+        Vote.objects.create(user=author, poll=closed, choice=closed.choices.first())
+        for tab in ("yeni", "populer", "oy-vermediklerim"):
+            for params in ({"sekme": tab}, {"sekme": tab, "q": "anket"}):
+                questions = [p.question for p in
+                             self.client.get(reverse("feed"), params).context["page"].object_list]
+                self.assertNotIn("Kapanmış anket", questions, params)
+                self.assertIn("Açık anket", questions, params)
+                self.assertIn("Süreli açık anket", questions, params)
+        closed_tab = self.client.get(reverse("feed"), {"sekme": "kapananlar", "q": "anket"})
+        self.assertEqual([p.question for p in closed_tab.context["page"].object_list],
+                         ["Kapanmış anket"])
+
+    def test_closed_polls_stay_on_profile_and_detail(self):
+        author = make_user("yazar")
+        closed = close_poll(make_poll(author, question="Kapanmış anket"))
+        self.assertContains(self.client.get("/@yazar/"), "Kapanmış anket")
+        self.assertContains(self.client.get(reverse("poll_detail", args=[closed.pk])),
+                            "Kapanmış anket")
+
 
 class ResultBarTests(TestCase):
     def setUp(self):

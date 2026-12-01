@@ -279,12 +279,24 @@ class SettingsTests(TestCase):
         self.client.logout()
         self.assertRedirects(self.client.get(self.url), f"{reverse('login')}?next={self.url}")
 
-    def test_header_order_and_settings_link(self):
+    def test_header_has_avatar_menu_with_profile_settings_and_logout(self):
         html = self.client.get(reverse("feed")).content.decode()
-        user_at = html.index('class="nav-user"')
-        self.assertLess(user_at, html.index('id="theme-toggle"'))
+        menu = html[html.index('<details class="user-menu">'):html.index("</details>")]
+        # Avatar sits right of the theme toggle and the create button.
         self.assertLess(html.index('id="theme-toggle"'), html.index(reverse("poll_create")))
-        self.assertIn(f'href="{self.url}"', html)
+        self.assertLess(html.index(reverse("poll_create")), html.index('class="user-menu"'))
+        self.assertIn(f'avatar-{self.user.avatar_slot}" aria-hidden="true">A<', menu)
+        self.assertIn('href="/@ayse_k/"', menu)
+        self.assertIn(f'href="{self.url}"', menu)
+        self.assertIn(f'action="{reverse("logout")}"', menu)
+        self.assertIn("Çıkış yap", menu)
+        self.assertIn("user-menu.js", html)
+
+    def test_guest_header_has_no_menu(self):
+        self.client.logout()
+        html = self.client.get(reverse("feed")).content.decode()
+        self.assertNotIn("user-menu", html)
+        self.assertIn(reverse("login"), html)
 
     def test_page_never_shows_email(self):
         self.assertNotContains(self.client.get(self.url), "ayse@example.com")

@@ -55,6 +55,11 @@ class User(AbstractUser):
             self.email = self.email.strip().lower()
         super().save(*args, **kwargs)
 
+    @property
+    def avatar_slot(self):
+        """Avatar colour 1-5, the same formula as the feed and profile pages."""
+        return (self.pk % 5) + 1 if self.pk else 1
+
     def validate_unique(self, exclude=None):
         super().validate_unique(exclude)
         if exclude and "username" in exclude:

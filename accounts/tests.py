@@ -135,6 +135,34 @@ class PasswordResetTests(TestCase):
         resp = self.client.get(link, follow=True)
         self.assertContains(resp, "Link geçersiz")
 
+    def set_new_password(self, p1="Yepyeni-Parola-42", p2=None):
+        self.request_link()
+        form_url = self.client.get(self.reset_link()).url
+        return self.client.post(form_url, {"new_password1": p1, "new_password2": p2 or p1})
+
+    def test_owner_is_notified_after_change(self):
+        self.set_new_password()
+        self.assertEqual(len(mail.outbox), 2)  # reset link + notification
+        note = mail.outbox[1]
+        self.assertEqual(note.to, ["ayse@example.com"])
+        self.assertEqual(note.subject, "Kararsızım parolan değiştirildi")
+        self.assertIn("@ayse_k", note.body)
+        self.assertIn("http://testserver/sifremi-unuttum/", note.body)
+        self.assertNotIn("Yepyeni-Parola-42", note.body)
+        self.assertNotIn("/sifre-sifirla/", note.body)
+
+    def test_no_notification_when_form_is_invalid(self):
+        resp = self.set_new_password("Yepyeni-Parola-42", "Baska-Parola-42")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_mail_failure_does_not_block_the_change(self):
+        with mock.patch("accounts.views.send_mail", side_effect=OSError("smtp down")),                 self.assertLogs("accounts.views", level="ERROR"):
+            resp = self.set_new_password()
+        self.assertRedirects(resp, reverse("password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Yepyeni-Parola-42"))
+
     def test_link_expires_after_five_minutes(self):
         self.assertEqual(settings.PASSWORD_RESET_TIMEOUT, 300)
         self.request_link()

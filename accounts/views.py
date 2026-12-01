@@ -1,3 +1,5 @@
+import logging
+
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import login, logout
@@ -6,10 +8,15 @@ from django.contrib.auth.views import LoginView
 from django.db import IntegrityError, transaction
 from django.http import Http404
 from django.shortcuts import redirect, render
-from django.urls import reverse_lazy
+from django.core.mail import send_mail
+from django.template.loader import render_to_string
+from django.urls import reverse, reverse_lazy
+from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import LoginForm, RegisterForm, ResetRequestForm
+
+logger = logging.getLogger(__name__)
 
 
 def register(request):
@@ -80,6 +87,29 @@ class ResetSentView(ResetEnabledMixin, auth_views.PasswordResetDoneView):
 class ResetConfirmView(ResetEnabledMixin, auth_views.PasswordResetConfirmView):
     template_name = "accounts/password_reset_confirm.html"
     success_url = reverse_lazy("password_reset_complete")
+
+    def form_valid(self, form):
+        response = super().form_valid(form)
+        notify_password_changed(self.request, form.user)
+        return response
+
+
+def notify_password_changed(request, user):
+    """Tell the account owner their password changed (no secrets in the mail).
+
+    A delivery failure is logged and never undoes or blocks the change.
+    """
+    context = {
+        "user": user,
+        "changed_at": timezone.localtime(),
+        "reset_url": request.build_absolute_uri(reverse("password_reset")),
+    }
+    subject = render_to_string("accounts/emails/password_changed_subject.txt", context)
+    body = render_to_string("accounts/emails/password_changed.txt", context)
+    try:
+        send_mail(" ".join(subject.split()), body, None, [user.email])
+    except Exception:
+        logger.exception("Password-changed notification could not be sent")
 
 
 class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView):

@@ -49,6 +49,10 @@ class PollForm(forms.Form):
             raise forms.ValidationError(f"En az {MIN_CHOICES} seçenek girmelisin.")
         if any(len(t) > 100 for t in texts):
             raise forms.ValidationError("Her seçenek en fazla 100 karakter olabilir.")
+        # Raw inputs skip CharField's null-character validator; PostgreSQL
+        # rejects NUL in text columns, which would otherwise be a 500.
+        if any("\x00" in t for t in texts):
+            raise forms.ValidationError("Seçeneklerde geçersiz karakter var.")
         lowered = [t.casefold() for t in texts]
         if len(set(lowered)) != len(lowered):
             raise forms.ValidationError("Aynı metne sahip iki seçenek olamaz.")

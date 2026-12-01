@@ -832,3 +832,30 @@ class PrivacyTests(TestCase):
             make_poll(author, question=f"Soru numarası {i}")
         self.assertEqual(len(self.client.get(reverse("feed")).context["page"].object_list), 10)
         self.assertEqual(len(self.client.get(reverse("feed") + "?page=2").context["page"].object_list), 2)
+
+
+class NulByteTests(TestCase):
+    """PostgreSQL rejects NUL in text, so it must never reach a query (else 500)."""
+
+    def setUp(self):
+        self.author = make_user("yazar")
+        make_poll(self.author)
+
+    def test_search_drops_nul(self):
+        resp = self.client.get(reverse("feed"), {"q": "Sine\x00ma"})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["q"], "Sinema")
+
+    def test_user_page_with_nul_is_404_without_query(self):
+        with self.assertNumQueries(0):
+            resp = self.client.get("/@yazar%00/")
+        self.assertEqual(resp.status_code, 404)
+
+    def test_choice_with_nul_is_rejected(self):
+        self.client.login(email="yazar@example.com", password=PASSWORD)
+        resp = self.client.post(reverse("poll_create"), {
+            "question": "Hangisi daha iyi?", "choices": ["A\x00", "B"],
+        })
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Seçeneklerde geçersiz karakter var.")
+        self.assertFalse(Poll.objects.filter(question="Hangisi daha iyi?").exists())

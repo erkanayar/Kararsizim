@@ -9,7 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Prefetch, Q
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -161,7 +161,8 @@ def _feed_url(tab, q):
 
 
 def feed(request):
-    q = request.GET.get("q", "").strip()[:MAX_SEARCH_LENGTH]
+    # NUL can't be sent to PostgreSQL (DataError -> 500), and never matches anyway.
+    q = request.GET.get("q", "").replace("\x00", "").strip()[:MAX_SEARCH_LENGTH]
     tab = request.GET.get("sekme", DEFAULT_TAB)
     if tab not in TAB_LABELS:
         tab = DEFAULT_TAB
@@ -198,6 +199,8 @@ def feed(request):
 
 
 def user_polls(request, username):
+    if "\x00" in username:  # would be a DataError (500) on PostgreSQL
+        raise Http404
     author = get_object_or_404(User, username__iexact=username, is_active=True)
     if author.username != username:
         return redirect("user_polls", username=author.username)

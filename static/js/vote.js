@@ -62,6 +62,23 @@
     box.hidden = false;
   }
 
+  // The server can take a second or two, so show at once that the vote is on its way.
+  function markSending(card, button) {
+    card.setAttribute("aria-busy", "true");
+    button.classList.add("is-sending");
+    button.appendChild(el("span", "option-sending", "Gönderiliyor…"));
+  }
+
+  function release(card) {
+    card.removeAttribute("aria-busy");
+    card.querySelectorAll(".option").forEach(function (b) {
+      b.disabled = false;
+      b.classList.remove("is-sending");
+      const note = b.querySelector(".option-sending");
+      if (note) note.remove();
+    });
+  }
+
   document.addEventListener("submit", function (event) {
     const form = event.target;
 
@@ -79,6 +96,8 @@
     const body = new FormData();
     body.append("choice", button.value);
     card.querySelectorAll(".option").forEach(function (b) { b.disabled = true; });
+    markSending(card, button);
+    card.querySelector(".poll-error").hidden = true;  // a retry starts clean
 
     fetch(card.dataset.voteUrl, {
       method: "POST",
@@ -102,20 +121,21 @@
           showError(card, r.status === 403
             ? "Sayfanın süresi doldu. Sayfayı yenileyip tekrar dene."
             : "Sunucuda bir sorun oluştu. Lütfen biraz sonra tekrar dene.");
-          card.querySelectorAll(".option").forEach(function (b) { b.disabled = false; });
+          release(card);
         } else if (r.status === 409 || r.data.closed) {
           // Already voted, or the poll closed while the page was open.
           window.location.reload();
         } else if (r.data.ok) {
+          card.removeAttribute("aria-busy");
           renderResults(card, r.data);
         } else {
           showError(card, r.data.error || "Bir şeyler ters gitti.");
-          card.querySelectorAll(".option").forEach(function (b) { b.disabled = false; });
+          release(card);
         }
       })
       .catch(function () {
         showError(card, "Bağlantı hatası. Lütfen tekrar dene.");
-        card.querySelectorAll(".option").forEach(function (b) { b.disabled = false; });
+        release(card);
       });
   });
 })();

@@ -50,7 +50,7 @@ Supabase projesi: `kararsizim`, referans `cvtopppemavsjqdonath` (bölge `ap-nort
 `STATIC_ROOT` tanımlı olduğu için Vercel derlemede `collectstatic`'i kendisi çalıştırıp `/static/` dosyalarını CDN'den sunuyor (Vercel Django belgesi). WhiteNoise veya ek ayar gerekmedi.
 
 ### Performans notu
-Fonksiyon varsayılan bölgede (ABD), veritabanı Tokyo'da; ana sayfa ~1,5 sn. Vercel → Settings → Functions → Region `hnd1` (Tokyo) yapılırsa sorgular hızlanır (yapılmadı).
+Fonksiyon varsayılan bölgede (ABD, `iad1`) çalışıyordu, veritabanı Tokyo'da: ana sayfa ~1,65 sn (veritabanı kullanmayan `/giris/` ~0,3 sn), oy verme 7 veritabanı işlemi yapıyor. 2026-12-02'de repoya `vercel.json` (`"regions": ["hnd1"]`, Hobby tek bölgeye izin verir) eklendi. **Deploy sonrası doğrula:** `curl -sI https://kararsizim-app-seven.vercel.app/ | grep -i x-vercel-id` çıktısındaki ikinci bölge `hnd1` olmalı (`kenar::fonksiyon::...`); ana sayfa ~0,5 sn civarına inmeli. Dashboard'da Settings → Functions → Region ayrı bir değer gösteriyorsa `vercel.json` onu geçersiz kılar. `config/tests.py` bozuk bir `vercel.json`'ı yakalar.
 
 ### 5. Geçmiş build hataları (tekrarlanmasın)
 - `No module named 'django'`: Vercel, `pyproject.toml` varsa bağımlılıkları oradan kurar ve `requirements.txt`'i yok sayar. Artık `pyproject.toml` içinde dört bağımlılık listeli. **İki dosya senkron kalmalı.**

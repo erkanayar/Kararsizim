@@ -364,3 +364,12 @@ small { display: block; }
   box-shadow: var(--shadow-hover);
 }
 .live-banner:hover { background: var(--primary-hover); }
+
+/* a vote on its way: the clicked option stays lit and says so */
+.option.is-sending:disabled { opacity: 1; border-color: var(--c); background: var(--bg); cursor: progress; }
+.option-sending { margin-left: auto; font-size: .8rem; font-weight: 500; color: var(--text-muted); }
+.options-compact .option-sending { margin-left: .35rem; }
+@keyframes sending-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: no-preference) {
+  .option-sending { animation: sending-pulse 1.1s ease-in-out infinite; }
+}

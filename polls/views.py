@@ -1,4 +1,6 @@
+import math
 import uuid
+from datetime import timedelta
 from urllib.parse import quote, urlencode
 
 from django.contrib import messages
@@ -225,14 +227,41 @@ def poll_detail(request, pk):
     return render(request, "polls/detail.html", {"poll": poll, "share_url": share_url})
 
 
+def _cooldown_minutes_left(user):
+    """Whole minutes (rounded up) until `user` may open another poll, or None.
+
+    Measured from the user's newest existing poll, so deleting that poll
+    ends the wait early (kept simple on purpose, no extra column needed).
+    """
+    last = (Poll.objects.filter(author=user).order_by("-created_at")
+            .values_list("created_at", flat=True).first())
+    if last is None:
+        return None
+    left = (last + timedelta(seconds=settings.POLL_COOLDOWN_SECONDS) - timezone.now()).total_seconds()
+    return math.ceil(left / 60) if left > 0 else None
+
+
 @login_required
 def poll_create(request):
     form = PollForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
-        poll = form.save(request.user)
-        messages.success(request, "Anketin yayında! Şimdi oylar gelsin. 🗳️")
-        return redirect("poll_detail", pk=poll.pk)
-    return render(request, "polls/create.html", {"form": form})
+        with transaction.atomic():
+            # Lock this user's row so two simultaneous submissions (double click,
+            # two tabs) can't both pass the check below.
+            User.objects.select_for_update().get(pk=request.user.pk)
+            minutes = _cooldown_minutes_left(request.user)
+            if minutes is None:
+                poll = form.save(request.user)
+        if minutes is None:
+            messages.success(request, "Anketin yayında! Şimdi oylar gelsin. 🗳️")
+            return redirect("poll_detail", pk=poll.pk)
+        # Too soon: show the form again with what was typed, so nothing is lost.
+        form.add_error(None, f"Çok sık anket açıyorsun. Yeni anketi {minutes} dakika sonra açabilirsin.")
+        return render(request, "polls/create.html", {"form": form}, status=429)
+    context = {"form": form}
+    if request.method == "GET":
+        context["cooldown_minutes"] = _cooldown_minutes_left(request.user)
+    return render(request, "polls/create.html", context)
 
 
 def _wants_json(request):

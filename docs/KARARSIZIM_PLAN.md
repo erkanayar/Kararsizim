@@ -335,7 +335,7 @@ CSRF_TRUSTED_ORIGINS=https://*.vercel.app
 - Karanlık mod
 
 ### FAZ 4 — Güvenlik ve Ölçek *(fikir listesi)*
-- Oy ve anket oluşturma için hız sınırı (rate limit)
+- Oy ve anket oluşturma için hız sınırı (rate limit) *(anket oluşturma yapıldı: kullanıcı başına 5 dakikada bir anket; oy verme için henüz yok)*
 - Şifre sıfırlama ve e-posta doğrulama *(şifre sıfırlama yapıldı: e-postayla link, 5 dakika geçerli, canlıda Gmail SMTP ile çalışıyor; parola değişince bildirim maili gider. E-posta doğrulama yapılmadı)*
 - *(yapıldı)* Giriş kilidi: aynı IP'den 5 hatalı parola → 5 dakika giriş yok
 - *(yapıldı)* Ayarlar sayfası: kullanıcı adı ve parola değiştirme (parola değişince bildirim maili), isteğe bağlı 150 karakterlik herkese açık profil yazısı (profil sayfasında yerinde düzenlenir, kayıtta da yazılabilir), sağ üstte avatar menüsü

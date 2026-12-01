@@ -128,6 +128,9 @@ TRUST_X_FORWARDED_FOR = any(
     os.environ.get(name) for name in ("VERCEL", "VERCEL_ENV", "VERCEL_REGION")
 )
 
+# A user may open a new poll only this long after their previous one (5 minutes).
+POLL_COOLDOWN_SECONDS = 5 * 60
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "feed"
 LOGOUT_REDIRECT_URL = "feed"

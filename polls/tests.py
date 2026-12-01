@@ -1,5 +1,6 @@
 from datetime import timedelta
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import TestCase
@@ -21,6 +22,11 @@ def make_poll(author, question="Sinema mı restoran mı?", texts=("Sinema", "Res
     for i, t in enumerate(texts):
         Choice.objects.create(poll=poll, text=t, order=i)
     return poll
+
+
+def clear_cooldown(user):
+    """Make the user's polls old enough that they may open another one."""
+    Poll.objects.filter(author=user).update(created_at=timezone.now() - timedelta(hours=1))
 
 
 class AccessTests(TestCase):
@@ -60,6 +66,7 @@ class CreatePollTests(TestCase):
 
     def test_two_and_five_choices_accepted(self):
         for n in (2, 5):
+            clear_cooldown(self.user)  # one poll per 30 minutes
             resp = self.post([f"secenek {i}" for i in range(n)])
             self.assertEqual(resp.status_code, 302, n)
         self.assertEqual(Poll.objects.count(), 2)
@@ -256,6 +263,7 @@ class ExpiryTests(TestCase):
 
     def create(self, duration):
         self.client.force_login(self.author)
+        clear_cooldown(self.author)
         return self.client.post(reverse("poll_create"), {
             "question": "Süreli bir anket mi?", "choices": ["Evet", "Hayır"], "duration": duration,
         })
@@ -1003,3 +1011,93 @@ class LiveUpdateTests(TestCase):
         self.assertNotContains(self.client.get(reverse("feed"), **self.live), "Yepyeni anket mi?")
         make_poll(self.author, question="Yepyeni anket mi?")
         self.assertContains(self.client.get(reverse("feed"), **self.live), "Yepyeni anket mi?")
+
+
+class PollCooldownTests(TestCase):
+    """One new poll per user every 5 minutes (settings.POLL_COOLDOWN_SECONDS)."""
+
+    def setUp(self):
+        self.user = make_user("yazar")
+        self.client.force_login(self.user)
+        self.url = reverse("poll_create")
+
+    def post(self, question="Hangisini seçsem?", choices=("Bir", "İki")):
+        return self.client.post(self.url, {"question": question, "description": "", "choices": list(choices)})
+
+    def age_last_poll(self, **delta):
+        Poll.objects.filter(author=self.user).update(created_at=timezone.now() - timedelta(**delta))
+
+    def test_limit_is_five_minutes(self):
+        self.assertEqual(settings.POLL_COOLDOWN_SECONDS, 300)
+
+    def test_second_poll_within_5_minutes_is_blocked_and_input_kept(self):
+        self.assertEqual(self.post("İlk anket mi bu?").status_code, 302)
+        resp = self.post("İkinci anket mi bu?", ("Evet", "Hayır"))
+        self.assertEqual(resp.status_code, 429)
+        self.assertContains(resp, "Çok sık anket açıyorsun", status_code=429)
+        self.assertContains(resp, "5 dakika sonra", status_code=429)
+        self.assertContains(resp, "İkinci anket mi bu?", status_code=429)  # nothing typed is lost
+        self.assertContains(resp, 'value="Evet"', status_code=429)
+        self.assertEqual(Poll.objects.count(), 1)
+        self.assertEqual(Choice.objects.count(), 2)
+
+    def test_boundary_just_under_and_just_over_5_minutes(self):
+        self.post("İlk anket mi bu?")
+        self.age_last_poll(minutes=4, seconds=59)
+        self.assertEqual(self.post("İkinci anket mi bu?").status_code, 429)
+        self.age_last_poll(minutes=5, seconds=1)
+        self.assertEqual(self.post("İkinci anket mi bu?").status_code, 302)
+        self.assertEqual(Poll.objects.count(), 2)
+
+    def test_remaining_time_is_rounded_up_to_whole_minutes(self):
+        self.post("İlk anket mi bu?")
+        self.age_last_poll(minutes=1)
+        self.assertContains(self.post("İkinci anket mi bu?"), "4 dakika sonra", status_code=429)
+        self.age_last_poll(minutes=4, seconds=30)
+        self.assertContains(self.post("İkinci anket mi bu?"), "1 dakika sonra", status_code=429)
+
+    def test_other_users_are_not_affected(self):
+        self.post("İlk anket mi bu?")
+        self.client.force_login(make_user("baska"))
+        self.assertEqual(self.post("Başkasının anketi mi?").status_code, 302)
+
+    def test_invalid_form_does_not_use_up_the_wait(self):
+        self.assertEqual(self.post("kısa", ("a",)).status_code, 200)  # rejected, nothing created
+        self.assertEqual(Poll.objects.count(), 0)
+        self.assertEqual(self.post("Şimdi geçerli bir anket").status_code, 302)
+
+    def test_a_blocked_attempt_does_not_extend_the_wait(self):
+        self.post("İlk anket mi bu?")
+        self.age_last_poll(minutes=4)
+        for _ in range(3):
+            self.assertEqual(self.post("Çok erken deneme mi?").status_code, 429)
+        self.age_last_poll(minutes=6)
+        self.assertEqual(self.post("Artık sırası geldi mi?").status_code, 302)
+
+    def test_deleting_the_newest_poll_ends_the_wait(self):
+        # Known, deliberate: the wait is measured from the newest existing poll.
+        self.post("İlk anket mi bu?")
+        Poll.objects.all().delete()
+        self.assertEqual(self.post("Düzeltilmiş anket mi?").status_code, 302)
+
+    def test_create_page_shows_notice_only_while_waiting(self):
+        self.assertNotContains(self.client.get(self.url), "dakika beklemelisin")
+        self.post("İlk anket mi bu?")
+        self.age_last_poll(minutes=1)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, "4 dakika beklemelisin")
+        self.assertContains(resp, 'name="question"')  # the form stays usable to prepare a poll
+        self.age_last_poll(minutes=6)
+        self.assertNotContains(self.client.get(self.url), "dakika beklemelisin")
+
+    def test_guest_is_still_sent_to_login(self):
+        self.client.logout()
+        self.assertEqual(self.post().status_code, 302)
+        self.assertEqual(Poll.objects.count(), 0)
+
+    def test_limit_comes_from_settings(self):
+        self.post("İlk anket mi bu?")
+        self.age_last_poll(minutes=2)
+        self.assertEqual(self.post("Hâlâ erken mi?").status_code, 429)
+        with self.settings(POLL_COOLDOWN_SECONDS=60):
+            self.assertEqual(self.post("Artık uygun mu?").status_code, 302)

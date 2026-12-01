@@ -4,6 +4,9 @@
 {% block content %}
 <section class="panel">
   <h1>Neye karar veremiyorsun?</h1>
+  {% if cooldown_minutes %}
+    <p class="message message-error" role="status">Yeni bir anket açmak için {{ cooldown_minutes }} dakika beklemelisin. Anketini şimdiden hazırlayabilirsin, süre dolunca yayınla.</p>
+  {% endif %}
   <form method="post" id="poll-form" novalidate>
     {% csrf_token %}
     {% if form.non_field_errors %}

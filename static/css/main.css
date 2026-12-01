@@ -332,3 +332,8 @@ small { display: block; }
   border-bottom: 1px solid var(--border); border-radius: 8px 8px 0 0; margin-bottom: .25rem;
 }
 .user-menu-danger { color: var(--danger); }
+
+/* profile text */
+.profile-bio { margin: -.25rem 0 1.25rem; overflow-wrap: anywhere; }
+.char-count { text-align: right; }
+.char-count.is-full { color: var(--danger); }

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Ayarlar{% endblock %}
 {% block content %}
 <h1 class="settings-title">Ayarlar</h1>
@@ -14,6 +15,17 @@
   </form>
 </section>
 
+<section class="panel settings-panel" aria-labelledby="bio-heading">
+  <h2 id="bio-heading">Profil yazısı</h2>
+  <p class="muted">Profil sayfanda adının altında görünür. <a href="{% url 'user_polls' user.username %}">Profilini gör</a></p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="bio">
+    {% include "partials/_form_fields.html" with form=bio_form %}
+    <button type="submit" class="btn">Kaydet</button>
+  </form>
+</section>
+
 <section class="panel settings-panel" aria-labelledby="password-heading">
   <h2 id="password-heading">Parola</h2>
   <p class="muted">Parolanı değiştirince diğer cihazlardaki oturumların kapanır ve e-postana bir bilgilendirme gider.</p>
@@ -25,3 +37,4 @@
   </form>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/char-counter.js' %}" defer></script>{% endblock %}

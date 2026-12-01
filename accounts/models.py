@@ -6,6 +6,7 @@ from django.db import models
 from django.db.models.functions import Lower
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
+BIO_MAX_LENGTH = 300
 
 
 def validate_username(value):
@@ -39,6 +40,8 @@ class User(AbstractUser):
         "e-posta", unique=True,
         error_messages={"unique": "Bu e-posta ile zaten bir hesap var."},
     )
+    # Optional public "about me" text shown on the profile page (plain text).
+    bio = models.CharField("profil yazısı", max_length=BIO_MAX_LENGTH, blank=True, default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

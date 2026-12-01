@@ -17,7 +17,7 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import throttle
-from .forms import LoginForm, RegisterForm, ResetRequestForm, UsernameChangeForm
+from .forms import BioForm, LoginForm, RegisterForm, ResetRequestForm, UsernameChangeForm
 
 logger = logging.getLogger(__name__)
 
@@ -121,11 +121,18 @@ class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView)
 
 @login_required
 def account_settings(request):
-    """Change username or password. Each form posts with its own `action`."""
+    """Change username, profile text or password; each form posts its own `action`."""
     user = request.user
     action = request.POST.get("action") if request.method == "POST" else None
     username_form = UsernameChangeForm(user, request.POST if action == "username" else None)
     password_form = PasswordChangeForm(user, request.POST if action == "password" else None)
+    bio_form = BioForm(request.POST if action == "bio" else None, initial={"bio": user.bio})
+
+    if action == "bio" and bio_form.is_valid():
+        user.bio = bio_form.cleaned_data["bio"]
+        user.save(update_fields=["bio"])
+        messages.success(request, "Profil yazın kaydedildi." if user.bio else "Profil yazın kaldırıldı.")
+        return redirect("account_settings")
 
     if action == "username" and username_form.is_valid():
         new = username_form.cleaned_data["username"]
@@ -160,6 +167,7 @@ def account_settings(request):
     return render(request, "accounts/settings.html", {
         "username_form": username_form,
         "password_form": password_form,
+        "bio_form": bio_form,
     })
 
 

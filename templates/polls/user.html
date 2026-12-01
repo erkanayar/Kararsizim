@@ -9,6 +9,11 @@
     <p class="muted">{{ page.paginator.count }} anket</p>
   </div>
 </header>
+{% if profile_user.bio %}
+  <p class="profile-bio">{{ profile_user.bio|linebreaksbr }}</p>
+{% elif profile_user == user %}
+  <p class="profile-bio muted"><a href="{% url 'account_settings' %}">+ Profil yazısı ekle</a></p>
+{% endif %}
 
 {% if page.object_list %}
   <div class="poll-grid">

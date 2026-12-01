@@ -360,3 +360,68 @@ class SettingsTests(TestCase):
         resp = self.change_password(new="123")
         self.assertEqual(resp.status_code, 200)
         self.assertFalse(LoginAttempt.objects.exists())
+
+
+class BioTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("ayse_k", "ayse@example.com", "Guclu-Parola-91")
+        self.client.login(username="ayse@example.com", password="Guclu-Parola-91")
+        self.url = reverse("account_settings")
+        self.profile = "/@ayse_k/"
+
+    def save_bio(self, text):
+        return self.client.post(self.url, {"action": "bio", "bio": text})
+
+    def test_save_and_everyone_sees_it(self):
+        self.assertRedirects(self.save_bio("  Kahve sever.\r\nKararsız biri.  "), self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "Kahve sever.\nKararsız biri.")
+        self.client.logout()
+        self.assertContains(self.client.get(self.profile), "Kahve sever.<br>Kararsız biri.")
+
+    def test_300_characters_allowed_301_rejected(self):
+        self.assertRedirects(self.save_bio("a" * 300), self.url)
+        resp = self.save_bio("b" * 301)
+        self.assertContains(resp, "en fazla 300 karakter")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "a" * 300)
+
+    def test_browser_line_breaks_do_not_eat_the_limit(self):
+        # 150 lines of "a" = 299 chars with \n, but 448 bytes as \r\n.
+        text = "\r\n".join(["a"] * 150)
+        self.assertRedirects(self.save_bio(text), self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(len(self.user.bio), 299)
+
+    def test_blank_lines_are_collapsed(self):
+        self.save_bio("bir\n\n\n\n\niki")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "bir\n\niki")
+
+    def test_empty_removes_bio(self):
+        self.save_bio("Merhaba")
+        self.assertRedirects(self.save_bio("   \r\n  "), self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "")
+
+    def test_html_is_shown_as_text(self):
+        self.save_bio('<script>alert(1)</script> <b>kalın</b>')
+        html = self.client.get(self.profile).content.decode()
+        self.assertNotIn("<script>alert(1)", html)
+        self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
+
+    def test_settings_form_is_prefilled(self):
+        self.save_bio("Mevcut yazı")
+        self.assertContains(self.client.get(self.url), "Mevcut yazı</textarea>")
+
+    def test_owner_without_bio_sees_add_link_others_do_not(self):
+        self.assertContains(self.client.get(self.profile), "Profil yazısı ekle")
+        self.client.logout()
+        self.assertNotContains(self.client.get(self.profile), "Profil yazısı ekle")
+        self.assertNotContains(self.client.get(self.profile), 'class="profile-bio')
+
+    def test_requires_login(self):
+        self.client.logout()
+        self.save_bio("x")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.bio, "")

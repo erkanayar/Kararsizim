@@ -1,9 +1,11 @@
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 
 from . import throttle
-from .models import validate_username
+from .models import BIO_MAX_LENGTH, validate_username
 
 User = get_user_model()
 
@@ -90,6 +92,29 @@ class UsernameChangeForm(forms.Form):
         if taken.exists():
             raise forms.ValidationError("Bu kullanıcı adı zaten alınmış.")
         return username
+
+
+class BioForm(forms.Form):
+    # No max_length on the field: browsers send line breaks as CR+LF, so the
+    # limit is checked in clean_bio() after normalising them.
+    bio = forms.CharField(
+        label="Profil yazısı", required=False, strip=False,
+        widget=forms.Textarea(attrs={
+            "rows": 4, "maxlength": BIO_MAX_LENGTH, "data-counter": BIO_MAX_LENGTH,
+            "placeholder": "Kendinden kısaca bahset (isteğe bağlı)",
+        }),
+        help_text=f"En fazla {BIO_MAX_LENGTH} karakter. Herkes görebilir; boş bırakırsan kaldırılır.",
+    )
+
+    def clean_bio(self):
+        text = self.cleaned_data["bio"].replace("\r\n", "\n").replace("\r", "\n")
+        text = "\n".join(line.rstrip() for line in text.split("\n"))
+        text = re.sub(r"\n{3,}", "\n\n", text).strip()  # at most one empty line in a row
+        if len(text) > BIO_MAX_LENGTH:
+            raise forms.ValidationError(
+                f"Profil yazısı en fazla {BIO_MAX_LENGTH} karakter olabilir (şu an {len(text)})."
+            )
+        return text
 
 
 class ResetRequestForm(PasswordResetForm):

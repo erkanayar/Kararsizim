@@ -121,18 +121,11 @@ class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView)
 
 @login_required
 def account_settings(request):
-    """Change username, profile text or password; each form posts its own `action`."""
+    """Change username or password; each form posts its own `action`."""
     user = request.user
     action = request.POST.get("action") if request.method == "POST" else None
     username_form = UsernameChangeForm(user, request.POST if action == "username" else None)
     password_form = PasswordChangeForm(user, request.POST if action == "password" else None)
-    bio_form = BioForm(request.POST if action == "bio" else None, initial={"bio": user.bio})
-
-    if action == "bio" and bio_form.is_valid():
-        user.bio = bio_form.cleaned_data["bio"]
-        user.save(update_fields=["bio"])
-        messages.success(request, "Profil yazın kaydedildi." if user.bio else "Profil yazın kaldırıldı.")
-        return redirect("account_settings")
 
     if action == "username" and username_form.is_valid():
         new = username_form.cleaned_data["username"]
@@ -167,8 +160,26 @@ def account_settings(request):
     return render(request, "accounts/settings.html", {
         "username_form": username_form,
         "password_form": password_form,
-        "bio_form": bio_form,
     })
+
+
+@require_POST
+@login_required
+def bio_update(request):
+    """Save the profile text from the inline form on one's own profile page.
+
+    Always edits request.user, so there is no way to target someone else.
+    """
+    form = BioForm(request.POST)
+    if form.is_valid():
+        request.user.bio = form.cleaned_data["bio"]
+        request.user.save(update_fields=["bio"])
+        messages.success(
+            request, "Profil yazın kaydedildi." if request.user.bio else "Profil yazın kaldırıldı."
+        )
+    else:
+        messages.error(request, " ".join(form.errors["bio"]))
+    return redirect("user_polls", username=request.user.username)
 
 
 @require_POST

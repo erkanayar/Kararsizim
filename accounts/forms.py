@@ -10,6 +10,30 @@ from .models import BIO_MAX_LENGTH, validate_username
 User = get_user_model()
 
 
+def bio_field(label, help_text):
+    # No max_length on the field: browsers send line breaks as CR+LF, so the
+    # limit is checked in clean_bio_text() after normalising them.
+    return forms.CharField(
+        label=label, required=False, strip=False, help_text=help_text,
+        widget=forms.Textarea(attrs={
+            "rows": 4, "maxlength": BIO_MAX_LENGTH, "data-counter": BIO_MAX_LENGTH,
+            "placeholder": "Kendinden kısaca bahset",
+        }),
+    )
+
+
+def clean_bio_text(value):
+    """Normalise line breaks, trim, collapse blank lines; enforce the length."""
+    text = value.replace("\r\n", "\n").replace("\r", "\n")
+    text = "\n".join(line.rstrip() for line in text.split("\n"))
+    text = re.sub(r"\n{3,}", "\n\n", text).strip()  # at most one empty line in a row
+    if len(text) > BIO_MAX_LENGTH:
+        raise forms.ValidationError(
+            f"Profil yazısı en fazla {BIO_MAX_LENGTH} karakter olabilir (şu an {len(text)})."
+        )
+    return text
+
+
 class RegisterForm(forms.Form):
     username = forms.CharField(
         label="Kullanıcı adı", min_length=3, max_length=30,
@@ -21,6 +45,14 @@ class RegisterForm(forms.Form):
                                 strip=False, help_text="En az 8 karakter.")
     password2 = forms.CharField(label="Parola (tekrar)", widget=forms.PasswordInput,
                                 strip=False)
+    bio = bio_field(
+        "Profil yazısı (isteğe bağlı)",
+        f"Profil sayfanda adının altında herkese görünür. En fazla {BIO_MAX_LENGTH} karakter. "
+        "Zorunlu değil: boş bırakıp sonra profilinden de ekleyebilirsin.",
+    )
+
+    def clean_bio(self):
+        return clean_bio_text(self.cleaned_data["bio"])
 
     def clean_username(self):
         username = self.cleaned_data["username"]
@@ -54,6 +86,7 @@ class RegisterForm(forms.Form):
             username=self.cleaned_data["username"],
             email=self.cleaned_data["email"],
             password=self.cleaned_data["password1"],
+            bio=self.cleaned_data.get("bio", ""),
         )
 
 
@@ -95,26 +128,13 @@ class UsernameChangeForm(forms.Form):
 
 
 class BioForm(forms.Form):
-    # No max_length on the field: browsers send line breaks as CR+LF, so the
-    # limit is checked in clean_bio() after normalising them.
-    bio = forms.CharField(
-        label="Profil yazısı", required=False, strip=False,
-        widget=forms.Textarea(attrs={
-            "rows": 4, "maxlength": BIO_MAX_LENGTH, "data-counter": BIO_MAX_LENGTH,
-            "placeholder": "Kendinden kısaca bahset (isteğe bağlı)",
-        }),
-        help_text=f"En fazla {BIO_MAX_LENGTH} karakter. Herkes görebilir; boş bırakırsan kaldırılır.",
+    bio = bio_field(
+        "Profil yazısı",
+        f"En fazla {BIO_MAX_LENGTH} karakter. Herkes görebilir; boş bırakırsan kaldırılır.",
     )
 
     def clean_bio(self):
-        text = self.cleaned_data["bio"].replace("\r\n", "\n").replace("\r", "\n")
-        text = "\n".join(line.rstrip() for line in text.split("\n"))
-        text = re.sub(r"\n{3,}", "\n\n", text).strip()  # at most one empty line in a row
-        if len(text) > BIO_MAX_LENGTH:
-            raise forms.ValidationError(
-                f"Profil yazısı en fazla {BIO_MAX_LENGTH} karakter olabilir (şu an {len(text)})."
-            )
-        return text
+        return clean_bio_text(self.cleaned_data["bio"])
 
 
 class ResetRequestForm(PasswordResetForm):

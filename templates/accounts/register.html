@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load static %}
 {% block title %}Kayıt ol{% endblock %}
 {% block content %}
 <section class="panel">
@@ -12,3 +13,4 @@
   <p class="muted center">Zaten hesabın var mı? <a href="{% url 'login' %}">Giriş yap</a></p>
 </section>
 {% endblock %}
+{% block scripts %}<script src="{% static 'js/char-counter.js' %}" defer></script>{% endblock %}

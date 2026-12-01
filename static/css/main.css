@@ -334,6 +334,14 @@ small { display: block; }
 .user-menu-danger { color: var(--danger); }
 
 /* profile text */
-.profile-bio { margin: -.25rem 0 1.25rem; overflow-wrap: anywhere; }
+.profile-bio { margin: -.25rem 0 .75rem; overflow-wrap: anywhere; }
+.bio-edit { margin: 0 0 1.25rem; }
+.bio-edit > summary { list-style: none; display: inline-block; font-size: .9rem; }
+.bio-edit > summary::-webkit-details-marker { display: none; }
+.bio-form {
+  margin-top: .6rem; padding: 1rem; background: var(--surface);
+  border: 1px solid var(--border); border-radius: var(--radius-md);
+}
+.bio-actions { display: flex; gap: .5rem; margin-top: .75rem; }
 .char-count { text-align: right; }
 .char-count.is-full { color: var(--danger); }

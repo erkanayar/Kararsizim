@@ -11,8 +11,22 @@
 </header>
 {% if profile_user.bio %}
   <p class="profile-bio">{{ profile_user.bio|linebreaksbr }}</p>
-{% elif profile_user == user %}
-  <p class="profile-bio muted"><a href="{% url 'account_settings' %}">+ Profil yazısı ekle</a></p>
+{% endif %}
+{% if bio_form %}
+  {# Owner only. <details> opens without JS; bio-edit.js adds focus and "Vazgeç". #}
+  <details class="bio-edit">
+    <summary class="link-action">{% if profile_user.bio %}✎ Profil yazısını düzenle{% else %}+ Profil yazısı ekle{% endif %}</summary>
+    <form method="post" action="{% url 'bio_update' %}" class="bio-form" novalidate>
+      {% csrf_token %}
+      <label class="sr-only" for="{{ bio_form.bio.id_for_label }}">{{ bio_form.bio.label }}</label>
+      {{ bio_form.bio }}
+      <small class="muted">{{ bio_form.bio.help_text }}</small>
+      <div class="bio-actions">
+        <button type="submit" class="btn btn-small">Kaydet</button>
+        <button type="button" class="btn btn-small btn-soft" data-bio-cancel hidden>Vazgeç</button>
+      </div>
+    </form>
+  </details>
 {% endif %}
 
 {% if page.object_list %}
@@ -33,4 +47,8 @@
 {% block scripts %}
 <script src="{% static 'js/vote.js' %}" defer></script>
 <script src="{% static 'js/share.js' %}" defer></script>
+{% if bio_form %}
+<script src="{% static 'js/char-counter.js' %}" defer></script>
+<script src="{% static 'js/bio-edit.js' %}" defer></script>
+{% endif %}
 {% endblock %}

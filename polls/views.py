@@ -15,6 +15,8 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts.forms import BioForm
+
 from .forms import PollForm
 from .models import Choice, Poll, Vote
 
@@ -206,6 +208,9 @@ def user_polls(request, username):
         return redirect("user_polls", username=author.username)
     page = _paginate(request, Poll.objects.filter(author=author))
     context = {"page": page, "profile_user": author, "avatar_slot": (author.pk % 5) + 1}
+    if request.user.is_authenticated and request.user.pk == author.pk:
+        # The owner edits the profile text in place (posts to accounts.bio_update).
+        context["bio_form"] = BioForm(initial={"bio": author.bio})
     return render(request, "polls/user.html", context)
 
 

@@ -366,30 +366,52 @@ class BioTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user("ayse_k", "ayse@example.com", "Guclu-Parola-91")
         self.client.login(username="ayse@example.com", password="Guclu-Parola-91")
-        self.url = reverse("account_settings")
+        self.url = reverse("bio_update")
         self.profile = "/@ayse_k/"
 
     def save_bio(self, text):
-        return self.client.post(self.url, {"action": "bio", "bio": text})
+        return self.client.post(self.url, {"bio": text})
 
-    def test_save_and_everyone_sees_it(self):
-        self.assertRedirects(self.save_bio("  Kahve sever.\r\nKararsız biri.  "), self.url)
+    def test_save_from_profile_and_everyone_sees_it(self):
+        resp = self.client.post(self.url, {"bio": "  Kahve sever.\r\nKararsız biri.  "}, follow=True)
+        self.assertEqual(resp.redirect_chain, [(self.profile, 302)])  # back to the same page
+        self.assertContains(resp, "Profil yazın kaydedildi.")
         self.user.refresh_from_db()
         self.assertEqual(self.user.bio, "Kahve sever.\nKararsız biri.")
         self.client.logout()
         self.assertContains(self.client.get(self.profile), "Kahve sever.<br>Kararsız biri.")
 
+    def test_owner_gets_inline_form_others_do_not(self):
+        html = self.client.get(self.profile).content.decode()
+        self.assertIn('<details class="bio-edit">', html)
+        self.assertIn("+ Profil yazısı ekle", html)
+        self.assertIn(f'action="{self.url}"', html)
+        self.assertIn("bio-edit.js", html)
+        other = self.client_class()
+        User.objects.create_user("mehmet", "mehmet@example.com", "Guclu-Parola-91")
+        other.login(username="mehmet@example.com", password="Guclu-Parola-91")
+        for client in (other, self.client_class()):
+            html = client.get(self.profile).content.decode()
+            self.assertNotIn("bio-edit", html)
+            self.assertNotIn("Profil yazısı ekle", html)
+
+    def test_form_is_prefilled_and_says_edit(self):
+        self.save_bio("Mevcut yazı")
+        resp = self.client.get(self.profile)
+        self.assertContains(resp, "Mevcut yazı</textarea>")
+        self.assertContains(resp, "Profil yazısını düzenle")
+
     def test_300_characters_allowed_301_rejected(self):
-        self.assertRedirects(self.save_bio("a" * 300), self.url)
-        resp = self.save_bio("b" * 301)
+        self.assertRedirects(self.save_bio("a" * 300), self.profile)
+        resp = self.client.post(self.url, {"bio": "b" * 301}, follow=True)
+        self.assertEqual(resp.redirect_chain, [(self.profile, 302)])
         self.assertContains(resp, "en fazla 300 karakter")
         self.user.refresh_from_db()
         self.assertEqual(self.user.bio, "a" * 300)
 
     def test_browser_line_breaks_do_not_eat_the_limit(self):
-        # 150 lines of "a" = 299 chars with \n, but 448 bytes as \r\n.
-        text = "\r\n".join(["a"] * 150)
-        self.assertRedirects(self.save_bio(text), self.url)
+        # 150 lines of "a" = 299 chars with \n, but 448 characters as \r\n.
+        self.save_bio("\r\n".join(["a"] * 150))
         self.user.refresh_from_db()
         self.assertEqual(len(self.user.bio), 299)
 
@@ -400,28 +422,52 @@ class BioTests(TestCase):
 
     def test_empty_removes_bio(self):
         self.save_bio("Merhaba")
-        self.assertRedirects(self.save_bio("   \r\n  "), self.url)
+        self.save_bio("   \r\n  ")
         self.user.refresh_from_db()
         self.assertEqual(self.user.bio, "")
+        self.assertContains(self.client.get(self.profile), "Profil yazın kaldırıldı.")
 
     def test_html_is_shown_as_text(self):
-        self.save_bio('<script>alert(1)</script> <b>kalın</b>')
+        self.save_bio("<script>alert(1)</script> <b>kalın</b>")
         html = self.client.get(self.profile).content.decode()
         self.assertNotIn("<script>alert(1)", html)
         self.assertIn("&lt;script&gt;alert(1)&lt;/script&gt;", html)
 
-    def test_settings_form_is_prefilled(self):
-        self.save_bio("Mevcut yazı")
-        self.assertContains(self.client.get(self.url), "Mevcut yazı</textarea>")
+    def test_redirects_to_new_name_after_rename(self):
+        self.user.username = "ayse.yeni"
+        self.user.save()
+        self.assertRedirects(self.save_bio("x"), "/@ayse.yeni/")
 
-    def test_owner_without_bio_sees_add_link_others_do_not(self):
-        self.assertContains(self.client.get(self.profile), "Profil yazısı ekle")
-        self.client.logout()
-        self.assertNotContains(self.client.get(self.profile), "Profil yazısı ekle")
-        self.assertNotContains(self.client.get(self.profile), 'class="profile-bio')
-
-    def test_requires_login(self):
+    def test_requires_login_and_post(self):
+        self.assertEqual(self.client.get(self.url).status_code, 405)
         self.client.logout()
         self.save_bio("x")
         self.user.refresh_from_db()
         self.assertEqual(self.user.bio, "")
+
+    def test_settings_page_points_to_profile(self):
+        resp = self.client.get(reverse("account_settings"))
+        self.assertContains(resp, "profil sayfandan")
+        self.assertNotContains(resp, 'name="bio"')
+
+
+class RegisterBioTests(TestCase):
+    def test_register_page_explains_optional_bio_at_the_bottom(self):
+        html = self.client.get(reverse("register")).content.decode()
+        self.assertIn("Profil yazısı (isteğe bağlı)", html)
+        self.assertIn("Zorunlu değil", html)
+        self.assertGreater(html.index('name="bio"'), html.index('name="password2"'))
+        self.assertIn("char-counter.js", html)
+
+    def test_register_without_bio(self):
+        self.client.post(reverse("register"), VALID)
+        self.assertEqual(User.objects.get().bio, "")
+
+    def test_register_with_bio(self):
+        self.client.post(reverse("register"), {**VALID, "bio": "  Merhaba!\r\nYeniyim.  "})
+        self.assertEqual(User.objects.get().bio, "Merhaba!\nYeniyim.")
+
+    def test_register_with_too_long_bio_keeps_the_form(self):
+        resp = self.client.post(reverse("register"), {**VALID, "bio": "x" * 301})
+        self.assertContains(resp, "en fazla 300 karakter")
+        self.assertEqual(User.objects.count(), 0)

@@ -303,3 +303,9 @@ small { display: block; }
   .bar { animation: none; }
   .btn, .option { transition: none; }
 }
+
+/* settings */
+.settings-title { max-width: 560px; margin: 0 auto 1rem; }
+.settings-panel + .settings-panel { margin-top: 1rem; }
+.settings-panel h2 { font-size: 1.15rem; }
+.nav a[aria-current="page"] { background: var(--text); border-color: var(--text); color: var(--bg); }

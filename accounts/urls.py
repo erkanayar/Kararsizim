@@ -6,6 +6,7 @@ urlpatterns = [
     path("kayit/", views.register, name="register"),
     path("giris/", views.GuestLoginView.as_view(), name="login"),
     path("cikis/", views.logout_view, name="logout"),
+    path("ayarlar/", views.account_settings, name="account_settings"),
     path("sifremi-unuttum/", views.ResetRequestView.as_view(), name="password_reset"),
     path("sifremi-unuttum/gonderildi/", views.ResetSentView.as_view(),
          name="password_reset_done"),

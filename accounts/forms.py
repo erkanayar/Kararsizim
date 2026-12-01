@@ -70,6 +70,28 @@ class LoginForm(AuthenticationForm):
         return super().clean()
 
 
+class UsernameChangeForm(forms.Form):
+    username = forms.CharField(
+        label="Yeni kullanıcı adı", min_length=3, max_length=30,
+        validators=[validate_username],
+        help_text="3-30 karakter; harf, rakam, _ ve .",
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_username(self):
+        username = self.cleaned_data["username"]
+        if username == self.user.username:
+            raise forms.ValidationError("Bu zaten senin kullanıcı adın.")
+        # A case-only change of one's own name (erkan -> Erkan) is allowed.
+        taken = User.objects.filter(username__iexact=username).exclude(pk=self.user.pk)
+        if taken.exists():
+            raise forms.ValidationError("Bu kullanıcı adı zaten alınmış.")
+        return username
+
+
 class ResetRequestForm(PasswordResetForm):
     email = forms.EmailField(label="E-posta", max_length=254,
                              widget=forms.EmailInput(attrs={"autocomplete": "email"}))

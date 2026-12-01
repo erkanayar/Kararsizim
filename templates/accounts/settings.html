@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Ayarlar{% endblock %}
+{% block content %}
+<h1 class="settings-title">Ayarlar</h1>
+
+<section class="panel settings-panel" aria-labelledby="username-heading">
+  <h2 id="username-heading">Kullanıcı adı</h2>
+  <p class="muted">Şu anki kullanıcı adın <strong>@{{ user.username }}</strong>. Değiştirirsen profil adresin de değişir; eski <code>/@{{ user.username }}/</code> linkleri artık çalışmaz.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="username">
+    {% include "partials/_form_fields.html" with form=username_form %}
+    <button type="submit" class="btn">Kullanıcı adını değiştir</button>
+  </form>
+</section>
+
+<section class="panel settings-panel" aria-labelledby="password-heading">
+  <h2 id="password-heading">Parola</h2>
+  <p class="muted">Parolanı değiştirince diğer cihazlardaki oturumların kapanır ve e-postana bir bilgilendirme gider.</p>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <input type="hidden" name="action" value="password">
+    {% include "partials/_form_fields.html" with form=password_form %}
+    <button type="submit" class="btn">Parolayı değiştir</button>
+  </form>
+</section>
+{% endblock %}

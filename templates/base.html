@@ -16,10 +16,13 @@
     <div class="topbar-inner">
       <a class="logo" href="{% url 'feed' %}">Kararsızım</a>
       <nav class="nav" aria-label="Ana menü">
+        {% if user.is_authenticated %}
+          <a class="nav-user" href="{% url 'user_polls' user.username %}">@{{ user.username }}</a>
+        {% endif %}
         <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Karanlık moda geç" hidden>☾</button>
         {% if user.is_authenticated %}
           <a class="btn btn-small" href="{% url 'poll_create' %}">+ Anket oluştur</a>
-          <a class="nav-user" href="{% url 'user_polls' user.username %}">@{{ user.username }}</a>
+          <a class="btn btn-small btn-soft" href="{% url 'account_settings' %}"{% if request.resolver_match.url_name == 'account_settings' %} aria-current="page"{% endif %}><span aria-hidden="true">⚙</span> Ayarlar</a>
           <form method="post" action="{% url 'logout' %}">
             {% csrf_token %}
             <button type="submit" class="btn btn-small btn-soft">Çıkış</button>

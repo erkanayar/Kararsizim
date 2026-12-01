@@ -6,6 +6,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import PasswordResetTokenGenerator
 from django.core import mail
+from django.db import IntegrityError
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -257,3 +258,93 @@ class LoginLockoutTests(TestCase):
             REMOTE_ADDR="10.0.0.1", HTTP_X_FORWARDED_FOR="198.51.100.9",
         )
         self.assertRedirects(resp, reverse("feed"))
+
+
+class SettingsTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("ayse_k", "ayse@example.com", "Guclu-Parola-91")
+        self.client.login(username="ayse@example.com", password="Guclu-Parola-91")
+        self.url = reverse("account_settings")
+
+    def change_username(self, name):
+        return self.client.post(self.url, {"action": "username", "username": name})
+
+    def change_password(self, old="Guclu-Parola-91", new="Yepyeni-Parola-42", ip="203.0.113.7"):
+        return self.client.post(self.url, {
+            "action": "password", "old_password": old,
+            "new_password1": new, "new_password2": new,
+        }, REMOTE_ADDR=ip)
+
+    def test_requires_login(self):
+        self.client.logout()
+        self.assertRedirects(self.client.get(self.url), f"{reverse('login')}?next={self.url}")
+
+    def test_header_order_and_settings_link(self):
+        html = self.client.get(reverse("feed")).content.decode()
+        user_at = html.index('class="nav-user"')
+        self.assertLess(user_at, html.index('id="theme-toggle"'))
+        self.assertLess(html.index('id="theme-toggle"'), html.index(reverse("poll_create")))
+        self.assertIn(f'href="{self.url}"', html)
+
+    def test_page_never_shows_email(self):
+        self.assertNotContains(self.client.get(self.url), "ayse@example.com")
+
+    def test_change_username(self):
+        resp = self.change_username("ayse.yeni")
+        self.assertRedirects(resp, self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ayse.yeni")
+        self.assertEqual(self.client.get("/@ayse.yeni/").status_code, 200)
+        self.assertEqual(self.client.get("/@ayse_k/").status_code, 404)
+
+    def test_case_only_change_allowed(self):
+        self.assertRedirects(self.change_username("Ayse_K"), self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "Ayse_K")
+
+    def test_taken_same_or_invalid_username_rejected(self):
+        User.objects.create_user("mehmet", "mehmet@example.com", "Guclu-Parola-91")
+        self.assertContains(self.change_username("MEHMET"), "Bu kullanıcı adı zaten alınmış.")
+        self.assertContains(self.change_username("ayse_k"), "Bu zaten senin kullanıcı adın.")
+        self.assertEqual(self.change_username("a b").status_code, 200)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ayse_k")
+
+    def test_username_race_shows_error_instead_of_500(self):
+        with mock.patch.object(User, "save", side_effect=IntegrityError):
+            resp = self.change_username("ayse.yeni")
+        self.assertContains(resp, "az önce alındı")
+
+    def test_change_password_keeps_this_session_and_notifies(self):
+        other = self.client_class()
+        other.login(username="ayse@example.com", password="Guclu-Parola-91")
+        resp = self.change_password()
+        self.assertRedirects(resp, self.url)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Yepyeni-Parola-42"))
+        self.assertEqual(self.client.get(self.url).status_code, 200)  # still logged in
+        self.assertEqual(other.get(self.url).status_code, 302)  # other device logged out
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].subject, "Kararsızım parolan değiştirildi")
+        self.assertNotIn("Yepyeni-Parola-42", mail.outbox[0].body)
+
+    def test_wrong_current_password(self):
+        resp = self.change_password(old="yanlis")
+        self.assertEqual(resp.status_code, 200)
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Guclu-Parola-91"))
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(LoginAttempt.objects.get().failures, 1)
+
+    def test_wrong_current_password_counts_towards_lockout(self):
+        for _ in range(5):
+            self.change_password(old="yanlis")
+        resp = self.change_password()  # right password, but locked
+        self.assertContains(resp, "Çok fazla hatalı giriş denemesi.")
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Guclu-Parola-91"))
+
+    def test_weak_new_password_rejected_without_counting(self):
+        resp = self.change_password(new="123")
+        self.assertEqual(resp.status_code, 200)
+        self.assertFalse(LoginAttempt.objects.exists())

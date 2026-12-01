@@ -2,7 +2,9 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login, logout
+from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth.decorators import login_required
+from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import views as auth_views
 from django.contrib.auth.views import LoginView
 from django.db import IntegrityError, transaction
@@ -14,7 +16,8 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import LoginForm, RegisterForm, ResetRequestForm
+from . import throttle
+from .forms import LoginForm, RegisterForm, ResetRequestForm, UsernameChangeForm
 
 logger = logging.getLogger(__name__)
 
@@ -114,6 +117,50 @@ def notify_password_changed(request, user):
 
 class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView):
     template_name = "accounts/password_reset_complete.html"
+
+
+@login_required
+def account_settings(request):
+    """Change username or password. Each form posts with its own `action`."""
+    user = request.user
+    action = request.POST.get("action") if request.method == "POST" else None
+    username_form = UsernameChangeForm(user, request.POST if action == "username" else None)
+    password_form = PasswordChangeForm(user, request.POST if action == "password" else None)
+
+    if action == "username" and username_form.is_valid():
+        new = username_form.cleaned_data["username"]
+        try:
+            # Two people can race for the same name; the DB constraint decides.
+            with transaction.atomic():
+                user.username = new
+                user.save(update_fields=["username"])
+        except IntegrityError:
+            user.refresh_from_db()
+            username_form.add_error("username", "Bu kullanıcı adı az önce alındı. Başka bir tane dene.")
+        else:
+            messages.success(request, f"Kullanıcı adın artık @{new}.")
+            return redirect("account_settings")
+
+    if action == "password":
+        # Guessing the current password counts towards the login lockout.
+        if throttle.is_locked(request):
+            password_form.is_valid()  # bind, then replace any errors
+            password_form.errors.clear()
+            password_form.add_error(None, throttle.locked_message())
+        elif password_form.is_valid():
+            password_form.save()
+            # Keep this session; other sessions are logged out by the new hash.
+            update_session_auth_hash(request, user)
+            notify_password_changed(request, user)
+            messages.success(request, "Parolan değişti. Diğer cihazlardaki oturumların kapatıldı.")
+            return redirect("account_settings")
+        elif password_form.has_error("old_password", "password_incorrect"):
+            throttle.record_failure(request)
+
+    return render(request, "accounts/settings.html", {
+        "username_form": username_form,
+        "password_form": password_form,
+    })
 
 
 @require_POST

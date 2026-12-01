@@ -75,6 +75,9 @@
   }
 
   function apply(doc) {
+    // Never swap cards while a dialog is open: its form would be detached and
+    // the visitor's "Sil" would silently do nothing.
+    if (document.querySelector("dialog[open]")) return;
     const freshArea = doc.getElementById("live-area");
 
     // Decide about the list itself (new / removed polls, empty state, pager)

@@ -82,11 +82,6 @@
   document.addEventListener("submit", function (event) {
     const form = event.target;
 
-    if (form.dataset.confirm) {
-      if (!window.confirm(form.dataset.confirm)) event.preventDefault();
-      return;
-    }
-
     if (!form.classList.contains("vote-form")) return;
     event.preventDefault();
     const card = form.closest(".poll-card");

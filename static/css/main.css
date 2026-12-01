@@ -15,6 +15,7 @@
   --text: #14142B;
   --text-muted: #62627A;
   --danger: #D6283A;
+  --on-danger: #FFFFFF;
 
   /* option colors (also used by the stacked result bar) */
   --opt-1: #3D2BD6;
@@ -56,6 +57,7 @@
   --text: #ECECF6;
   --text-muted: #A3A5C2;
   --danger: #FF6B7A;
+  --on-danger: #1A0A0D;
 
   --opt-1: #7C6CFF;
   --opt-2: #FF5C8D;
@@ -372,4 +374,21 @@ small { display: block; }
 @keyframes sending-pulse { 50% { opacity: .45; } }
 @media (prefers-reduced-motion: no-preference) {
   .option-sending { animation: sending-pulse 1.1s ease-in-out infinite; }
+}
+
+/* confirm dialog (static/js/confirm-dialog.js) */
+.confirm-dialog {
+  width: min(26rem, calc(100vw - 2rem)); padding: 1.5rem; border: 1px solid var(--border);
+  border-radius: var(--radius-lg); background: var(--surface); color: var(--text);
+  box-shadow: var(--shadow-hover);
+}
+.confirm-dialog::backdrop { background: rgb(20 20 43 / .5); }
+.confirm-title { font-size: 1.15rem; margin: 0 0 .5rem; }
+.confirm-text { margin: 0 0 1.25rem; }
+.confirm-actions { display: flex; justify-content: flex-end; gap: .5rem; flex-wrap: wrap; }
+.btn-danger { background: var(--danger); border-color: var(--danger); color: var(--on-danger); }
+.btn-danger:hover { background: var(--danger); border-color: var(--danger); filter: brightness(.92); }
+@keyframes confirm-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: no-preference) {
+  .confirm-dialog[open] { animation: confirm-in .15s ease-out; }
 }

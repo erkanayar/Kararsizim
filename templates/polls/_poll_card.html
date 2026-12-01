@@ -57,12 +57,12 @@
     {% if poll.is_owner %}
       <div class="owner-actions">
         {% if not compact and not poll.closed %}
-          <form method="post" action="{% url 'poll_close' poll.pk %}" data-confirm="Anketi kapatmak istediğine emin misin? Oy verme durur, sonuçlar herkese açılır ve bu geri alınamaz.">
+          <form method="post" action="{% url 'poll_close' poll.pk %}" data-confirm="Oy verme durur, sonuçlar herkese açılır ve bu geri alınamaz." data-confirm-title="Anketi kapat?" data-confirm-ok="Kapat">
             {% csrf_token %}
             <button type="submit" class="link-action">Anketi kapat</button>
           </form>
         {% endif %}
-        <form method="post" action="{% url 'poll_delete' poll.pk %}" data-confirm="Bu anketi silmek istediğine emin misin?">
+        <form method="post" action="{% url 'poll_delete' poll.pk %}" data-confirm="Anket ve aldığı tüm oylar kalıcı olarak silinir. Bu işlem geri alınamaz." data-confirm-title="Anketi sil?" data-confirm-ok="Sil" data-confirm-tone="danger">
           {% csrf_token %}
           <button type="submit" class="link-danger">Sil</button>
         </form>

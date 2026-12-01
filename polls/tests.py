@@ -1101,3 +1101,70 @@ class PollCooldownTests(TestCase):
         self.assertEqual(self.post("Hâlâ erken mi?").status_code, 429)
         with self.settings(POLL_COOLDOWN_SECONDS=60):
             self.assertEqual(self.post("Artık uygun mu?").status_code, 302)
+
+
+class ConfirmDialogTests(TestCase):
+    """Delete / close confirmations use our own dialog, not the browser's confirm()."""
+
+    def setUp(self):
+        from pathlib import Path
+        self.root = Path(settings.BASE_DIR)
+        self.author = make_user("yazar")
+        self.poll = make_poll(self.author)
+
+    def read(self, *parts):
+        return self.root.joinpath(*parts).read_text(encoding="utf-8")
+
+    def test_owner_forms_carry_title_label_and_tone(self):
+        self.client.force_login(self.author)
+        html = self.client.get(reverse("poll_detail", args=[self.poll.pk])).content.decode()
+        delete = html[html.index(f'action="{reverse("poll_delete", args=[self.poll.pk])}"'):]
+        delete = delete[:delete.index(">")]
+        self.assertIn('data-confirm-title="Anketi sil?"', delete)
+        self.assertIn('data-confirm-ok="Sil"', delete)
+        self.assertIn('data-confirm-tone="danger"', delete)
+        self.assertIn("geri alınamaz", delete)
+        close = html[html.index(f'action="{reverse("poll_close", args=[self.poll.pk])}"'):]
+        close = close[:close.index(">")]
+        self.assertIn('data-confirm-title="Anketi kapat?"', close)
+        self.assertIn('data-confirm-ok="Kapat"', close)
+        self.assertNotIn("data-confirm-tone", close)  # closing is not red
+
+    def test_visitors_get_no_delete_or_close_forms(self):
+        self.client.logout()
+        html = self.client.get(reverse("poll_detail", args=[self.poll.pk])).content.decode()
+        self.assertNotIn("data-confirm", html)
+
+    def test_pages_with_poll_cards_load_the_dialog_script_after_vote_js(self):
+        for url in (reverse("feed"), "/@yazar/", reverse("poll_detail", args=[self.poll.pk])):
+            html = self.client.get(url).content.decode()
+            self.assertIn("confirm-dialog.js", html, url)
+            self.assertLess(html.index("vote.js"), html.index("confirm-dialog.js"), url)
+
+    def test_only_one_script_asks_the_question(self):
+        # vote.js asking too would show two prompts in a row.
+        self.assertNotIn("confirm", self.read("static", "js", "vote.js"))
+        dialog_js = self.read("static", "js", "confirm-dialog.js")
+        self.assertEqual(dialog_js.count("window.confirm("), 1)  # the old-browser fallback
+
+    def test_dialog_defaults_to_the_safe_button(self):
+        js = self.read("static", "js", "confirm-dialog.js")
+        self.assertIn("parts.cancel.focus()", js)
+        self.assertIn('cancel.value = "cancel"', js)
+
+    def test_keyboard_confirmation_is_not_mistaken_for_a_backdrop_click(self):
+        # Enter/Space on "Sil" sends a click with coordinates 0,0; without this
+        # guard it counted as "outside the card" and cancelled the dialog.
+        js = self.read("static", "js", "confirm-dialog.js")
+        self.assertIn("if (event.target !== dialog) return;", js)
+        self.assertLess(js.index("if (event.target !== dialog) return;"), js.index("getBoundingClientRect"))
+
+    def test_red_button_has_readable_colours_in_both_themes(self):
+        css = self.read("static", "css", "main.css")
+        light, dark = css.split(':root[data-theme="dark"]')
+        self.assertIn("--on-danger:", light.split("}")[0])
+        self.assertIn("--on-danger:", dark[: dark.index("}")])
+        self.assertIn("color: var(--on-danger)", css)
+
+    def test_live_update_does_not_swap_cards_under_an_open_dialog(self):
+        self.assertIn('dialog[open]', self.read("static", "js", "live-update.js"))

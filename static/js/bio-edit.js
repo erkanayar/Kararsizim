@@ -15,7 +15,7 @@
   cancel.hidden = false;
   cancel.addEventListener("click", function () {
     area.value = saved;
-    area.dispatchEvent(new Event("input"));  // refresh the n/300 counter
+    area.dispatchEvent(new Event("input"));  // refresh the n/150 counter
     box.open = false;
   });
 })();

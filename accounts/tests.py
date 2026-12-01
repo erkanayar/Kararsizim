@@ -401,19 +401,25 @@ class BioTests(TestCase):
         self.assertContains(resp, "Mevcut yazı</textarea>")
         self.assertContains(resp, "Profil yazısını düzenle")
 
-    def test_300_characters_allowed_301_rejected(self):
-        self.assertRedirects(self.save_bio("a" * 300), self.profile)
-        resp = self.client.post(self.url, {"bio": "b" * 301}, follow=True)
+    def test_150_characters_allowed_151_rejected(self):
+        self.assertRedirects(self.save_bio("a" * 150), self.profile)
+        resp = self.client.post(self.url, {"bio": "b" * 151}, follow=True)
         self.assertEqual(resp.redirect_chain, [(self.profile, 302)])
-        self.assertContains(resp, "en fazla 300 karakter")
+        self.assertContains(resp, "en fazla 150 karakter")
         self.user.refresh_from_db()
-        self.assertEqual(self.user.bio, "a" * 300)
+        self.assertEqual(self.user.bio, "a" * 150)
 
     def test_browser_line_breaks_do_not_eat_the_limit(self):
-        # 150 lines of "a" = 299 chars with \n, but 448 characters as \r\n.
-        self.save_bio("\r\n".join(["a"] * 150))
+        # 75 lines of "a" = 149 chars with \n, but 223 characters as \r\n.
+        self.save_bio("\r\n".join(["a"] * 75))
         self.user.refresh_from_db()
-        self.assertEqual(len(self.user.bio), 299)
+        self.assertEqual(len(self.user.bio), 149)
+
+    def test_old_longer_text_still_shows_in_full(self):
+        # Texts saved under the old 300 limit are kept and shown uncut.
+        User.objects.filter(pk=self.user.pk).update(bio="u" * 250)
+        self.client.logout()
+        self.assertContains(self.client.get(self.profile), "u" * 250)
 
     def test_blank_lines_are_collapsed(self):
         self.save_bio("bir\n\n\n\n\niki")
@@ -468,6 +474,6 @@ class RegisterBioTests(TestCase):
         self.assertEqual(User.objects.get().bio, "Merhaba!\nYeniyim.")
 
     def test_register_with_too_long_bio_keeps_the_form(self):
-        resp = self.client.post(reverse("register"), {**VALID, "bio": "x" * 301})
-        self.assertContains(resp, "en fazla 300 karakter")
+        resp = self.client.post(reverse("register"), {**VALID, "bio": "x" * 151})
+        self.assertContains(resp, "en fazla 150 karakter")
         self.assertEqual(User.objects.count(), 0)

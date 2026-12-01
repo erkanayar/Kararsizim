@@ -6,7 +6,11 @@ from django.db import models
 from django.db.models.functions import Lower
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
-BIO_MAX_LENGTH = 300
+# Profile text limit enforced by the forms. The column itself stays at 300
+# (BIO_COLUMN_LENGTH) so lowering the limit needed no migration and texts
+# saved under the old 300 limit are never cut.
+BIO_MAX_LENGTH = 150
+BIO_COLUMN_LENGTH = 300
 
 
 def validate_username(value):
@@ -41,7 +45,7 @@ class User(AbstractUser):
         error_messages={"unique": "Bu e-posta ile zaten bir hesap var."},
     )
     # Optional public "about me" text shown on the profile page (plain text).
-    bio = models.CharField("profil yazısı", max_length=BIO_MAX_LENGTH, blank=True, default="")
+    bio = models.CharField("profil yazısı", max_length=BIO_COLUMN_LENGTH, blank=True, default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

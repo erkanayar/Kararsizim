@@ -1,4 +1,4 @@
-// Live "n/300" counter under textareas marked with data-counter. The limit
+// Live "n/150" counter under textareas marked with data-counter. The limit
 // itself is enforced by maxlength and, for real, by the server.
 (function () {
   document.querySelectorAll("textarea[data-counter]").forEach(function (area) {

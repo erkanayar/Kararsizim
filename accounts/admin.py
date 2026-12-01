@@ -1,7 +1,7 @@
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
 
-from .models import User
+from .models import LoginAttempt, User
 
 
 @admin.register(User)
@@ -17,3 +17,10 @@ class CustomUserAdmin(UserAdmin):
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("email", "username", "password1", "password2")}),
     )
+
+
+@admin.register(LoginAttempt)
+class LoginAttemptAdmin(admin.ModelAdmin):
+    # Delete a row here to unlock an IP early.
+    list_display = ("key", "failures", "last_failure_at", "locked_until")
+    search_fields = ("key",)

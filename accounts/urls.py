@@ -6,4 +6,11 @@ urlpatterns = [
     path("kayit/", views.register, name="register"),
     path("giris/", views.GuestLoginView.as_view(), name="login"),
     path("cikis/", views.logout_view, name="logout"),
+    path("sifremi-unuttum/", views.ResetRequestView.as_view(), name="password_reset"),
+    path("sifremi-unuttum/gonderildi/", views.ResetSentView.as_view(),
+         name="password_reset_done"),
+    path("sifre-sifirla/<uidb64>/<token>/", views.ResetConfirmView.as_view(),
+         name="password_reset_confirm"),
+    path("sifre-sifirla/tamam/", views.ResetCompleteView.as_view(),
+         name="password_reset_complete"),
 ]

@@ -22,6 +22,8 @@ Son güncelleme: 2026-11-30 · Son commit: `fa16710` (GitHub `erkanayar/Kararsiz
 ### 1. Migration'lar (bitti)
 2026-11-29'da yeni Supabase projesi `kararsizim` açıldı; `.env` artık ona bağlanıyor. Tüm migration'lar (`polls.0003_guest_votes` dahil) uygulandı ve `public` şemasındaki 13 tablonun hepsinde RLS açık, policy yok (Security Advisor yalnızca bilgi düzeyinde "RLS Enabled No Policy" diyor; beklenen durum). Yeni bir migration tablo eklerse o tabloda da `ENABLE ROW LEVEL SECURITY` gerekir; sonra `list_tables` ve `get_advisors(security)` ile doğrula.
 
+2026-12-01: `accounts.0002_login_attempt` (giriş kilidi tablosu `accounts_loginattempt`) uygulandı; migration RLS'yi kendisi açar (yalnızca PostgreSQL'de). Artık 14 tablo, hepsinde RLS açık. Yeni tablo ekleyen migration'lar **kod `main`'e gitmeden önce** uygulanmalı; yoksa canlıda o tabloyu kullanan sayfalar 500 verir.
+
 ### 2. Superuser
 Parola girmeyi gerektirdiği için **kullanıcı** çalıştırır: `.venv\Scripts\python manage.py createsuperuser`
 
@@ -69,4 +71,4 @@ Fonksiyon varsayılan bölgede (ABD), veritabanı Tokyo'da; ana sayfa ~1,5 sn. V
 - Parolayı veya `DATABASE_URL`'i asla yazdırma (gerekirse `sed -E 's#(://[^:]+:)[^@]*@#\1***@#'` ile maskele).
 
 ## Sonra
-Faz 4: önerilen sıra hız sınırı (oy verme ve kayıt; ziyaretçi oyu çerez silinerek aşılabildiği için), sonra şifre sıfırlama/e-posta doğrulama (e-posta servisi kararı gerekir), içerik bildirme, sorgu optimizasyonu.
+Faz 4: giriş kilidi (IP başına 5 hata → 5 dk) ve şifre sıfırlama (5 dk geçerli link) yazıldı. Şifre sıfırlama canlıda `EMAIL_HOST` ayarlanana kadar kapalı: önerilen sağlayıcı uygulamaya ayrılmış bir Gmail hesabı + uygulama şifresi (`.env.example`'daki `EMAIL_*` değişkenleri Vercel'e eklenir). Giriş kilidinin canlıda gerçek IP'yi gördüğünü doğrula: bir hatalı girişten sonra admin'de "Login attempts" satırının anahtarı kendi genel IP'n olmalı (10.x/127.x gibi bir iç adres değil). Kalanlar: oy verme ve kayıt için hız sınırı (ziyaretçi oyu çerez silinerek aşılabiliyor), şifre sıfırlama isteklerine sınır, e-posta doğrulama, içerik bildirme, sorgu optimizasyonu.

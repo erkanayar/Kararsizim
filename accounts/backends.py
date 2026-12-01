@@ -1,6 +1,8 @@
 from django.contrib.auth import get_user_model
 from django.contrib.auth.backends import ModelBackend
 
+from . import throttle
+
 
 class EmailBackend(ModelBackend):
     """Authenticate with a case-insensitive e-mail address."""
@@ -8,6 +10,9 @@ class EmailBackend(ModelBackend):
     def authenticate(self, request, username=None, password=None, **kwargs):
         email = username or kwargs.get("email")
         if not email or not password:
+            return None
+        # Locked-out IPs can't log in anywhere, /admin/ included.
+        if request is not None and throttle.is_locked(request):
             return None
         User = get_user_model()
         try:

@@ -1,10 +1,17 @@
+import re
+from datetime import datetime, timedelta
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.contrib.auth.tokens import PasswordResetTokenGenerator
+from django.core import mail
+from django.test import TestCase, override_settings
 from django.urls import reverse
+from django.utils import timezone
 
 from .forms import RegisterForm
+from .models import LoginAttempt
 
 User = get_user_model()
 
@@ -83,3 +90,142 @@ class LoginTests(TestCase):
         self.assertEqual(self.client.get(reverse("logout")).status_code, 405)
         self.client.post(reverse("logout"))
         self.assertNotIn("_auth_user_id", self.client.session)
+
+
+@override_settings(PASSWORD_RESET_ENABLED=True)
+class PasswordResetTests(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user("ayse_k", "ayse@example.com", "Guclu-Parola-91")
+
+    def request_link(self, email="ayse@example.com"):
+        return self.client.post(reverse("password_reset"), {"email": email})
+
+    def reset_link(self):
+        match = re.search(r"https?://[^/\s]+(/sifre-sifirla/\S+/)", mail.outbox[-1].body)
+        return match.group(1)
+
+    def test_login_page_links_to_reset(self):
+        self.assertContains(self.client.get(reverse("login")), reverse("password_reset"))
+
+    def test_known_email_gets_link(self):
+        resp = self.request_link("Ayse@Example.com")
+        self.assertRedirects(resp, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertEqual(mail.outbox[0].to, ["ayse@example.com"])
+        self.assertIn("@ayse_k", mail.outbox[0].body)
+        self.assertIn("5 dakika", mail.outbox[0].body)
+
+    def test_unknown_email_looks_the_same_but_sends_nothing(self):
+        resp = self.request_link("yok@example.com")
+        self.assertRedirects(resp, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_link_sets_new_password_once(self):
+        self.request_link()
+        link = self.reset_link()
+        form_url = self.client.get(link).url  # token moves into the session
+        resp = self.client.post(form_url, {
+            "new_password1": "Yepyeni-Parola-42", "new_password2": "Yepyeni-Parola-42",
+        })
+        self.assertRedirects(resp, reverse("password_reset_complete"))
+        self.user.refresh_from_db()
+        self.assertTrue(self.user.check_password("Yepyeni-Parola-42"))
+        # The same link can't be used again.
+        self.client.logout()
+        resp = self.client.get(link, follow=True)
+        self.assertContains(resp, "Link geçersiz")
+
+    def test_link_expires_after_five_minutes(self):
+        self.assertEqual(settings.PASSWORD_RESET_TIMEOUT, 300)
+        self.request_link()
+        link = self.reset_link()
+        later = datetime.now() + timedelta(minutes=5, seconds=1)
+        with mock.patch.object(PasswordResetTokenGenerator, "_now", return_value=later):
+            resp = self.client.get(link, follow=True)
+        self.assertContains(resp, "Link geçersiz")
+
+    @override_settings(PASSWORD_RESET_ENABLED=False)
+    def test_disabled_without_mail_server(self):
+        self.assertNotContains(self.client.get(reverse("login")), reverse("password_reset"))
+        self.assertEqual(self.client.get(reverse("password_reset")).status_code, 404)
+        self.assertEqual(self.request_link().status_code, 404)
+        self.assertEqual(len(mail.outbox), 0)
+
+
+class LoginLockoutTests(TestCase):
+    def setUp(self):
+        User.objects.create_user("ayse_k", "ayse@example.com", "Guclu-Parola-91")
+
+    def attempt(self, password="yanlis", ip="203.0.113.7"):
+        return self.client.post(
+            reverse("login"), {"username": "ayse@example.com", "password": password},
+            REMOTE_ADDR=ip,
+        )
+
+    def test_five_failures_lock_the_ip(self):
+        for _ in range(4):
+            self.assertContains(self.attempt(), "E-posta veya parola hatalı.")
+        self.attempt()  # 5th failure locks
+        resp = self.attempt("Guclu-Parola-91")  # even the right password
+        self.assertContains(resp, "Çok fazla hatalı giriş denemesi. 5 dakika")
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_other_ips_are_not_affected(self):
+        for _ in range(5):
+            self.attempt()
+        self.assertRedirects(self.attempt("Guclu-Parola-91", ip="198.51.100.9"),
+                             reverse("feed"))
+
+    def test_lock_ends_after_five_minutes(self):
+        for _ in range(5):
+            self.attempt()
+        LoginAttempt.objects.update(locked_until=timezone.now() - timedelta(seconds=1))
+        self.assertRedirects(self.attempt("Guclu-Parola-91"), reverse("feed"))
+
+    def test_failures_far_apart_do_not_add_up(self):
+        for _ in range(4):
+            self.attempt()
+        LoginAttempt.objects.update(last_failure_at=timezone.now() - timedelta(minutes=16))
+        self.attempt()
+        self.assertEqual(LoginAttempt.objects.get().failures, 1)
+
+    def test_admin_login_is_locked_too(self):
+        User.objects.create_superuser("admin_k", "admin@example.com", "Guclu-Parola-91")
+        for _ in range(5):
+            self.attempt()
+        self.client.post(
+            reverse("admin:login"),
+            {"username": "admin@example.com", "password": "Guclu-Parola-91"},
+            REMOTE_ADDR="203.0.113.7",
+        )
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_ipv6_counts_per_64_network(self):
+        for i in range(5):
+            self.attempt(ip=f"2001:db8:1:2::{i + 1}")
+        resp = self.attempt("Guclu-Parola-91", ip="2001:db8:1:2::abcd")
+        self.assertContains(resp, "Çok fazla hatalı giriş denemesi.")
+
+    def test_forwarded_header_ignored_outside_vercel(self):
+        for _ in range(5):
+            self.attempt()
+        resp = self.client.post(
+            reverse("login"), {"username": "ayse@example.com", "password": "Guclu-Parola-91"},
+            REMOTE_ADDR="203.0.113.7", HTTP_X_FORWARDED_FOR="198.51.100.9",
+        )
+        self.assertContains(resp, "Çok fazla hatalı giriş denemesi.")
+
+    @override_settings(TRUST_X_FORWARDED_FOR=True)
+    def test_forwarded_header_used_on_vercel(self):
+        for _ in range(5):
+            self.client.post(
+                reverse("login"), {"username": "ayse@example.com", "password": "yanlis"},
+                REMOTE_ADDR="10.0.0.1", HTTP_X_FORWARDED_FOR="203.0.113.7",
+            )
+        self.assertEqual(LoginAttempt.objects.get().key, "203.0.113.7")
+        # Same proxy address, different client: not locked.
+        resp = self.client.post(
+            reverse("login"), {"username": "ayse@example.com", "password": "Guclu-Parola-91"},
+            REMOTE_ADDR="10.0.0.1", HTTP_X_FORWARDED_FOR="198.51.100.9",
+        )
+        self.assertRedirects(resp, reverse("feed"))

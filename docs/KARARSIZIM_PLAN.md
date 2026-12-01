@@ -332,7 +332,8 @@ CSRF_TRUSTED_ORIGINS=https://*.vercel.app
 
 ### FAZ 4 — Güvenlik ve Ölçek *(fikir listesi)*
 - Oy ve anket oluşturma için hız sınırı (rate limit)
-- Şifre sıfırlama ve e-posta doğrulama
+- Şifre sıfırlama ve e-posta doğrulama *(şifre sıfırlama yapıldı: e-postayla link, 5 dakika geçerli; canlıda SMTP ayarlanınca açılır)*
+- *(yapıldı)* Giriş kilidi: aynı IP'den 5 hatalı parola → 5 dakika giriş yok
 - Uygunsuz içerik bildirme ve basit moderasyon
 - Sorgu optimizasyonu (`select_related` / `prefetch_related`), sayaç önbelleği
 

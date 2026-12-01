@@ -1,7 +1,8 @@
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 
+from . import throttle
 from .models import validate_username
 
 User = get_user_model()
@@ -61,3 +62,14 @@ class LoginForm(AuthenticationForm):
         "invalid_login": "E-posta veya parola hatalı.",
         "inactive": "Bu hesap devre dışı.",
     }
+
+    def clean(self):
+        # Checked before the password, so a locked-out IP learns nothing.
+        if self.request is not None and throttle.is_locked(self.request):
+            raise forms.ValidationError(throttle.locked_message(), code="locked")
+        return super().clean()
+
+
+class ResetRequestForm(PasswordResetForm):
+    email = forms.EmailField(label="E-posta", max_length=254,
+                             widget=forms.EmailInput(attrs={"autocomplete": "email"}))

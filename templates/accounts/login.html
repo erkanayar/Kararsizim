@@ -9,6 +9,7 @@
     {% include "partials/_form_fields.html" %}
     <button type="submit" class="btn btn-block">Giriş yap</button>
   </form>
+  {% if password_reset_enabled %}<p class="muted center"><a href="{% url 'password_reset' %}">Şifremi unuttum</a></p>{% endif %}
   <p class="muted center">Hesabın yok mu? <a href="{% url 'register' %}">Kayıt ol</a></p>
 </section>
 {% endblock %}

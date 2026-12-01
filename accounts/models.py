@@ -62,3 +62,15 @@ class User(AbstractUser):
         qs = User.objects.filter(username__iexact=self.username).exclude(pk=self.pk)
         if qs.exists():
             raise ValidationError({"username": "Bu kullanıcı adı zaten alınmış."})
+
+
+class LoginAttempt(models.Model):
+    """Failed-login counter per client IP (IPv6: per /64), see accounts.throttle."""
+
+    key = models.CharField(max_length=50, unique=True)
+    failures = models.PositiveSmallIntegerField(default=0)
+    last_failure_at = models.DateTimeField(db_index=True)
+    locked_until = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return self.key

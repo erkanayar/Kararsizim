@@ -97,6 +97,37 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# Password reset links stay valid for 5 minutes (user's decision).
+PASSWORD_RESET_TIMEOUT = 5 * 60
+
+# E-mail: real SMTP when EMAIL_HOST is set (e.g. a Gmail account with an app
+# password); otherwise messages are printed to the console (local only).
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = True
+    EMAIL_TIMEOUT = 10
+    DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", EMAIL_HOST_USER)
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+# Password reset is offered only where mail can actually be delivered (or
+# locally with DEBUG). In production without SMTP the pages return 404, so
+# reset links never end up in server logs via the console backend.
+PASSWORD_RESET_ENABLED = bool(EMAIL_HOST) or DEBUG
+
+# Failed logins: 5 wrong passwords from one IP lock that IP out for 5 minutes.
+LOGIN_MAX_FAILURES = 5
+LOGIN_LOCKOUT_SECONDS = 5 * 60
+# Vercel's edge overwrites X-Forwarded-For with the real client IP, so it is
+# trusted there (detected via its runtime variables); elsewhere it could be
+# spoofed and REMOTE_ADDR is used instead.
+TRUST_X_FORWARDED_FOR = any(
+    os.environ.get(name) for name in ("VERCEL", "VERCEL_ENV", "VERCEL_REGION")
+)
+
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "feed"
 LOGOUT_REDIRECT_URL = "feed"

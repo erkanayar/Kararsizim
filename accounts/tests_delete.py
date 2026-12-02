@@ -208,7 +208,7 @@ class AccountDeleteTests(TestCase):
         self.delete()
         self.client.post(reverse("register"), {
             "username": "silinecek", "email": "silinecek@example.com",
-            "password1": "Yepyeni-Parola-42", "password2": "Yepyeni-Parola-42", "age": "on", "terms": "on",
+            "password1": "Yepyeni-Parola-42", "password2": "Yepyeni-Parola-42", "terms": "on",
         }, REMOTE_ADDR="198.51.100.4")
         self.assertTrue(User.objects.filter(email="silinecek@example.com").exists())
 

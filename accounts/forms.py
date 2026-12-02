@@ -62,22 +62,19 @@ class RegisterForm(forms.Form):
         "Zorunlu değil: boş bırakıp sonra profilinden de ekleyebilirsin.",
     )
 
-    # Age declaration (user's decision, 5651 ek md. 4/7: social networks may not
-    # serve under-15s). A statement of fact, not consent; it is not stored.
-    age = forms.BooleanField(
-        label="15 yaşını doldurdum.",
-        error_messages={"required": "Kayıt olmak için 15 yaşını doldurmuş olmalısın."},
-    )
-    # Clickwrap acceptance of the terms (user's decision). The KVKK notice is
+    # One box (user's decision): the age declaration (5651 ek md. 4/7: social
+    # networks may not serve under-15s; not stored) plus clickwrap acceptance of
+    # the terms. Neither is consent, so they may share a box. The KVKK notice is
     # information, not something to "accept", so it is only linked below the form.
     terms = forms.BooleanField(
-        error_messages={"required": "Kayıt olmak için Kullanım Koşulları'nı kabul etmelisin."},
+        error_messages={"required": "Kayıt olmak için 15 yaşını doldurmuş olmalı ve "
+                                    "Kullanım Koşulları'nı kabul etmelisin."},
     )
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["terms"].label = format_html(
-            "<a href=\"{}\" target=\"_blank\" rel=\"noopener\">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum.",
+            "15 yaşını doldurdum, <a href=\"{}\" target=\"_blank\" rel=\"noopener\">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum.",
             reverse("terms"),
         )
 

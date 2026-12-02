@@ -9,6 +9,23 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from . import assets
 
 
+class SiteIconTests(TestCase):
+    def test_icon_files_exist(self):
+        from django.contrib.staticfiles import finders
+        for name in ("img/favicon.svg", "img/favicon-32.png", "img/apple-touch-icon.png"):
+            self.assertIsNotNone(finders.find(name), name)
+
+    def test_pages_link_the_icons(self):
+        html = self.client.get("/").content.decode()
+        self.assertIn(f'<link rel="icon" href="/static/img/favicon.svg?v={assets.VERSION}" type="image/svg+xml">', html)
+        self.assertIn('<link rel="apple-touch-icon" href="/static/img/apple-touch-icon.png?v=', html)
+
+    def test_favicon_ico_redirects_to_the_png(self):
+        resp = self.client.get("/favicon.ico")
+        self.assertEqual(resp.status_code, 301)
+        self.assertEqual(resp["Location"], "/static/img/favicon-32.png")
+
+
 class AssetTagTests(TestCase):
     """{% asset %} adds a version so browsers fetch new CSS/JS after a deploy."""
 

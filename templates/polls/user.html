@@ -3,7 +3,7 @@
 {% block title %}@{{ profile_user.username }}{% endblock %}
 {% block content %}
 <header class="profile-head">
-  {% if avatar_choices %}
+  {% if avatar_groups %}
     {# Owner only. <details> opens without JS; avatar-edit.js adds outside-click/Escape closing. #}
     <details class="avatar-edit">
       <summary class="avatar-edit-toggle" aria-label="Avatarını değiştir">
@@ -14,20 +14,23 @@
         {% csrf_token %}
         <fieldset>
           <legend>Avatarını seç</legend>
-          <div class="avatar-grid">
-            <label class="avatar-option">
-              <input type="radio" name="avatar" value=""{% if not user.avatar_path %} checked{% endif %}>
-              <span class="avatar avatar-lg avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
-              <span class="avatar-name">Baş harfim</span>
-            </label>
-            {% for key, label in avatar_choices %}
-              <label class="avatar-option">
-                <input type="radio" name="avatar" value="{{ key }}"{% if user.avatar == key %} checked{% endif %}>
-                <img class="avatar avatar-img avatar-lg" src="{% asset 'img/avatars/'|add:key|add:'.svg' %}" alt="" width="112" height="112">
-                <span class="avatar-name">{{ label }}</span>
-              </label>
-            {% endfor %}
-          </div>
+          <label class="avatar-option is-initial">
+            <input type="radio" name="avatar" value=""{% if not user.avatar_path %} checked{% endif %}>
+            <span class="avatar avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
+            <span class="avatar-name">Baş harfim</span>
+          </label>
+          {% for group_label, choices in avatar_groups %}
+            <p class="avatar-group-title">{{ group_label }}</p>
+            <div class="avatar-grid">
+              {% for key, label in choices %}
+                <label class="avatar-option">
+                  <input type="radio" name="avatar" value="{{ key }}"{% if user.avatar == key %} checked{% endif %}>
+                  <img class="avatar avatar-img" src="{% asset 'img/avatars/'|add:key|add:'.svg' %}" alt="" width="112" height="112">
+                  <span class="avatar-name">{{ label }}</span>
+                </label>
+              {% endfor %}
+            </div>
+          {% endfor %}
         </fieldset>
         <div class="avatar-picker-actions">
           <button type="submit" class="btn btn-small">Kaydet</button>

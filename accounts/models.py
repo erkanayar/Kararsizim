@@ -14,9 +14,20 @@ BIO_MAX_LENGTH = 150
 BIO_COLUMN_LENGTH = 300
 
 # Preset avatars a user may pick (user's decision: no uploads). Each key is a
-# file in static/img/avatars/<key>.svg, drawn for this project. Add new ones
-# at the end; keys are stored in the database, so never rename one.
-AVATARS = [
+# file in static/img/avatars/<key>.svg, drawn for this project. Keys are
+# stored in the database, so never rename one. Adding one needs no migration:
+# the column has no choices; AvatarForm and User.avatar_path check the keys.
+HUMAN_AVATARS = [
+    ("genc", "Kısa saç"),
+    ("dalgali", "Dalgalı saç"),
+    ("kivircik", "Kıvırcık saç"),
+    ("basortulu", "Başörtülü"),
+    ("sakalli", "Sakallı"),
+    ("biyikli", "Bıyıklı"),
+    ("yasli", "Beyaz saçlı"),
+    ("kapusonlu", "Kapüşonlu"),
+]
+ANIMAL_AVATARS = [
     ("kedi", "Kedi"),
     ("kopek", "Köpek"),
     ("tilki", "Tilki"),
@@ -26,6 +37,9 @@ AVATARS = [
     ("ayi", "Ayı"),
     ("penguen", "Penguen"),
 ]
+# Shown as two groups in the picker on one's own profile.
+AVATAR_GROUPS = [("İnsanlar", HUMAN_AVATARS), ("Hayvanlar", ANIMAL_AVATARS)]
+AVATARS = HUMAN_AVATARS + ANIMAL_AVATARS
 
 
 def validate_username(value):
@@ -69,8 +83,7 @@ class User(AbstractUser):
     email_verified = models.BooleanField("e-posta doğrulandı", default=False, db_default=False)
     # One of AVATARS, or "" for the coloured initial. db_default keeps inserts
     # from older code (during a deploy) working.
-    avatar = models.CharField("avatar", max_length=20, choices=AVATARS, blank=True,
-                              default="", db_default="")
+    avatar = models.CharField("avatar", max_length=20, blank=True, default="", db_default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

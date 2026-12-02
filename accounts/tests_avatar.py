@@ -35,6 +35,8 @@ class AvatarTests(TestCase):
             self.assertContains(resp, f'value="{key}"')
             self.assertContains(resp, label)
         self.assertContains(resp, 'name="avatar" value="" checked')
+        self.assertContains(resp, '<p class="avatar-group-title">İnsanlar</p>')
+        self.assertContains(resp, '<p class="avatar-group-title">Hayvanlar</p>')
         # "Vazgeç" is a reset button: it restores the saved pick even without JS.
         self.assertContains(resp, '<button type="reset" class="btn btn-small btn-soft">Vazgeç</button>')
 
@@ -49,6 +51,16 @@ class AvatarTests(TestCase):
         self.assertNotContains(resp, 'name="avatar"')
         self.assertContains(resp, "Avatarını ve profil yazını")
         self.assertContains(resp, f'href="{self.profile}"')
+
+    def test_humans_and_animals_both_selectable(self):
+        from .models import ANIMAL_AVATARS, HUMAN_AVATARS
+        self.assertEqual(len(HUMAN_AVATARS), 8)
+        self.assertEqual(len(ANIMAL_AVATARS), 8)
+        self.assertEqual(len(set(dict(AVATARS))), 16)  # no duplicate keys
+        for key in ("basortulu", "kedi"):
+            self.choose(key)
+            self.user.refresh_from_db()
+            self.assertEqual(self.user.avatar_path, f"img/avatars/{key}.svg")
 
     def test_choose_and_reset(self):
         resp = self.choose("tilki")

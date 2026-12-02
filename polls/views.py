@@ -20,7 +20,7 @@ from django.views.decorators.http import require_POST
 
 from accounts import throttle
 from accounts.forms import BioForm
-from accounts.models import AVATARS
+from accounts.models import AVATAR_GROUPS
 
 from .forms import CommentForm, PollForm
 from .models import Choice, Comment, Poll, Report, Vote
@@ -238,7 +238,7 @@ def user_polls(request, username):
     if request.user.is_authenticated and request.user.pk == author.pk:
         # The owner edits the profile text in place (posts to accounts.bio_update).
         context["bio_form"] = BioForm(initial={"bio": author.bio})
-        context["avatar_choices"] = AVATARS  # the avatar picker (posts to accounts.avatar_update)
+        context["avatar_groups"] = AVATAR_GROUPS  # the avatar picker (posts to accounts.avatar_update)
     return render(request, "polls/user.html", context)
 
 

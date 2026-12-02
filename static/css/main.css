@@ -464,7 +464,15 @@ small { display: block; }
   box-shadow: var(--shadow-hover); padding: 1rem;
 }
 .avatar-picker legend { font-size: .95rem; margin-bottom: .6rem; }
-.avatar-edit .avatar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }  /* 9 choices = 3 x 3 */
+.avatar-edit .avatar-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; }  /* 8 per group = 4 x 2 */
+.avatar-edit .avatar-option { padding: .45rem .2rem; }
+.avatar-edit .avatar-option .avatar { width: 3rem; height: 3rem; }
+.avatar-edit .avatar-name { font-size: .72rem; text-align: center; line-height: 1.2; }
+.avatar-group-title { margin: .8rem 0 .4rem; font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+/* "Baş harfim" sits on its own row above the groups */
+.avatar-option.is-initial { flex-direction: row; justify-content: flex-start; gap: .6rem; padding: .45rem .6rem; }
+.avatar-option.is-initial .avatar { width: 2rem; height: 2rem; font-size: .85rem; }
+.avatar-option.is-initial .avatar-name { font-size: .85rem; }
 .avatar-picker-actions { display: flex; gap: .5rem; }
 
 /* avatar picker grid (radio buttons) */

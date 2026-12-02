@@ -33,7 +33,8 @@ class CommentVisibilityTests(TestCase):
         self.client.force_login(make_user("izleyici"))
         resp = self.client.get(self.url)
         self.assertContains(resp, "oy verdikten sonra görünür")
-        self.assertContains(resp, "1 yorum var")
+        self.assertContains(resp, "Oy ver, 1 yorumu gör")
+        self.assertContains(resp, 'class="locked-preview" aria-hidden="true"')
         self.assertNotContains(resp, "Sinema bence çok önde")
         self.assertNotContains(resp, 'class="comment-form"')
 
@@ -84,7 +85,21 @@ class CommentVisibilityTests(TestCase):
     def test_owner_badge(self):
         Comment.objects.create(poll=self.poll, author=self.author, text="Ben sahibiyim")
         self.client.force_login(self.voter)
-        self.assertContains(self.client.get(self.url), "Anketin sahibi")
+        resp = self.client.get(self.url)
+        self.assertContains(resp, "Anketin sahibi")
+        self.assertContains(resp, 'class="comment is-owner"', count=1)
+        self.assertContains(resp, 'class="count-pill" aria-label="2 yorum">2<')
+
+    def test_locked_without_comments_has_no_fake_rows(self):
+        Comment.objects.all().delete()
+        resp = self.client.get(self.url)
+        self.assertContains(resp, "Henüz yorum yok")
+        self.assertNotContains(resp, "locked-preview")
+
+    def test_empty_state_invites_first_comment(self):
+        Comment.objects.all().delete()
+        self.client.force_login(self.voter)
+        self.assertContains(self.client.get(self.url), "İlk yorumu sen yaz")
 
     def test_feed_card_shows_comment_count(self):
         self.assertContains(self.client.get(reverse("feed")), "💬 1")

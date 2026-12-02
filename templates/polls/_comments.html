@@ -1,15 +1,29 @@
 {% load humanize %}
 {# Comments follow the result rule: hidden from anyone who may still vote (see _prepare). #}
 <section class="comments" id="yorumlar"{% if not poll.show_comments %} data-locked{% endif %} aria-labelledby="yorumlar-baslik">
-  <h2 id="yorumlar-baslik">Yorumlar{% if poll.show_comments %} <span class="muted">({{ comments|length }})</span>{% endif %}</h2>
+  <h2 id="yorumlar-baslik" class="comments-title">Yorumlar{% if poll.show_comments %} <span class="count-pill" aria-label="{{ comments|length }} yorum">{{ comments|length }}</span>{% endif %}</h2>
 
   {% if not poll.show_comments %}
-    <p class="muted comments-locked">💬 {% if poll.comment_count %}{{ poll.comment_count }} yorum var. {% endif %}Yorumlar, sonucu ele vermesinler diye oy verdikten sonra görünür.</p>
+    {# The blurred rows are pure decoration: no comment text is ever sent to this visitor. #}
+    <div class="comments-locked{% if poll.comment_count %} has-preview{% endif %}">
+      {% if poll.comment_count %}
+        <div class="locked-preview" aria-hidden="true">
+          <div class="ghost-comment"><span class="ghost-avatar"></span><span class="ghost-lines"><span></span><span></span></span></div>
+          <div class="ghost-comment"><span class="ghost-avatar"></span><span class="ghost-lines"><span></span><span></span></span></div>
+          <div class="ghost-comment"><span class="ghost-avatar"></span><span class="ghost-lines"><span></span><span></span></span></div>
+        </div>
+      {% endif %}
+      <div class="locked-cta">
+        <p class="locked-title"><span aria-hidden="true">🔒</span> {% if poll.comment_count %}Oy ver, {{ poll.comment_count }} yorumu gör{% else %}Henüz yorum yok{% endif %}</p>
+        <p class="muted">Yorumlar sonucu ele vermesin diye oy verdikten sonra görünür.</p>
+        <a class="btn btn-small" href="#poll-{{ poll.pk }}">Seçeneklere git</a>
+      </div>
+    </div>
   {% else %}
     {% if comments %}
       <ol class="comment-list">
         {% for c in comments %}
-          <li class="comment" id="yorum-{{ c.pk }}">
+          <li class="comment{% if c.author_id == poll.author_id %} is-owner{% endif %}" id="yorum-{{ c.pk }}">
             <p class="comment-meta">
               <a class="comment-author" href="{% url 'user_polls' c.author.username %}">@{{ c.author.username }}</a>
               {% if c.author_id == poll.author_id %}<span class="comment-badge">Anketin sahibi</span>{% endif %}
@@ -34,7 +48,11 @@
         {% endfor %}
       </ol>
     {% else %}
-      <p class="muted">Henüz yorum yok.{% if comment_form %} İlk yorumu sen yaz!{% endif %}</p>
+      <div class="comments-empty">
+        <span class="comments-empty-icon" aria-hidden="true">💬</span>
+        <p class="comments-empty-title">Henüz yorum yok</p>
+        <p class="muted">{% if comment_form %}İlk yorumu sen yaz, tartışmayı başlat!{% else %}Bu ankete henüz kimse yorum yazmadı.{% endif %}</p>
+      </div>
     {% endif %}
 
     {% if comment_form %}

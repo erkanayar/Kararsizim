@@ -1,0 +1,30 @@
+{% extends "base.html" %}{% load humanize %}
+{% block title %}Bildirimler{% endblock %}
+{% block content %}
+<section class="notifications" aria-labelledby="bildirimler-baslik">
+  <h1 id="bildirimler-baslik" class="notifications-title">Bildirimler</h1>
+  {% if notifications %}
+    <ol class="notification-list">
+      {% for n in notifications %}
+        {% with c=n.comment %}
+          <li class="notification{% if not n.read_at %} is-unread{% endif %}">
+            <a class="notification-link" href="{% url 'poll_detail' c.poll_id %}#yorum-{{ c.pk }}">
+              {% include "partials/_avatar.html" with u=c.author size="avatar-sm" %}
+              <span class="notification-body">
+                <span class="notification-head"><strong>@{{ c.author.username }}</strong> <q class="notification-poll">{{ c.poll.question|truncatechars:80 }}</q> anketine yorum yaptı{% if not n.read_at %}<span class="sr-only"> (yeni)</span>{% endif %}</span>
+                <span class="notification-text">{{ c.text|truncatechars:140 }}</span>
+                <time class="notification-time" datetime="{{ n.created_at|date:'c' }}">{{ n.created_at|naturaltime }}</time>
+              </span>
+            </a>
+          </li>
+        {% endwith %}
+      {% endfor %}
+    </ol>
+  {% else %}
+    <div class="panel empty">
+      <p class="empty-title">Henüz bildirimin yok</p>
+      <p class="muted">Biri anketine yorum yazınca burada göreceksin.</p>
+    </div>
+  {% endif %}
+</section>
+{% endblock %}

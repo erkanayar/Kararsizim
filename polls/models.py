@@ -166,3 +166,33 @@ class Report(models.Model):
     def __str__(self):
         target = f"yorum #{self.comment_id}" if self.comment_id else f"anket #{self.poll_id}"
         return f"{target} · {self.get_reason_display()}"
+
+
+class Notification(models.Model):
+    """Tells a poll's author that someone commented on their poll.
+
+    One row per comment (never for the author's own comments). It is tied to
+    the comment, so deleting the comment (or its poll or either account)
+    removes the notification and the comment text with it.
+    """
+
+    recipient = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="notifications"
+    )
+    comment = models.ForeignKey(
+        Comment, on_delete=models.CASCADE, related_name="notifications"
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    # NULL until the recipient opens the notifications page.
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        indexes = [
+            models.Index(fields=["recipient", "-created_at"], name="notif_recipient_recent"),
+            models.Index(fields=["recipient"], name="notif_recipient_unread",
+                         condition=models.Q(read_at__isnull=True)),
+        ]
+
+    def __str__(self):
+        return f"@{self.recipient} · yorum #{self.comment_id}"

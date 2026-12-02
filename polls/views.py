@@ -23,7 +23,7 @@ from accounts.forms import BioForm
 from accounts.models import AVATAR_GROUPS
 
 from .forms import CommentForm, PollForm
-from .models import Choice, Comment, Poll, Report, Vote
+from .models import Choice, Comment, Notification, Poll, Report, Vote
 
 User = get_user_model()
 
@@ -335,8 +335,12 @@ def comment_create(request, pk):
         # Keep what was typed so nothing is lost.
         form.add_error(None, "Çok hızlı yorum yazıyorsun. Biraz bekleyip tekrar dene.")
         return _render_detail(request, poll, form, status=429)
-    comment = Comment.objects.create(poll_id=poll.pk, author=request.user,
-                                     text=form.cleaned_data["text"])
+    with transaction.atomic():
+        comment = Comment.objects.create(poll_id=poll.pk, author=request.user,
+                                         text=form.cleaned_data["text"])
+        # Tell the poll's author, unless they wrote it themselves.
+        if poll.author_id != request.user.id:
+            Notification.objects.create(recipient_id=poll.author_id, comment=comment)
     messages.success(request, "Yorumun eklendi. 💬")
     return redirect(reverse("poll_detail", args=[poll.pk]) + f"#yorum-{comment.pk}")
 
@@ -547,3 +551,22 @@ def poll_delete(request, pk):
     poll.delete()
     messages.success(request, "Anket silindi.")
     return redirect("feed")
+
+
+NOTIFICATIONS_SHOWN = 50
+
+
+@login_required
+def notifications(request):
+    """The visitor's latest notifications; opening the page marks them all read."""
+    items = list(
+        Notification.objects.filter(recipient=request.user)
+        .select_related("comment__author", "comment__poll")[:NOTIFICATIONS_SHOWN]
+    )
+    if any(n.read_at is None for n in items):
+        # Mark every unread one, including any older than the shown list, so
+        # the badge never sticks on a count the page cannot show.
+        Notification.objects.filter(recipient=request.user, read_at__isnull=True).update(
+            read_at=timezone.now()
+        )
+    return render(request, "polls/notifications.html", {"notifications": items})

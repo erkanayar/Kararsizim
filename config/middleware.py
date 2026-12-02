@@ -1,5 +1,23 @@
 from django.shortcuts import render
 
+# Browser features the site never uses; turning them off means an injected
+# script or a framed page can't ask for them either.
+PERMISSIONS_POLICY = (
+    "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+)
+
+
+class PermissionsPolicyMiddleware:
+    """Send a Permissions-Policy header (Django has no setting for it)."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        response.headers.setdefault("Permissions-Policy", PERMISSIONS_POLICY)
+        return response
+
 
 class FriendlyMethodNotAllowedMiddleware:
     """Replace Django's empty "405 Method Not Allowed" body with a readable page.

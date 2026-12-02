@@ -14,11 +14,39 @@ class HealthTests(TestCase):
     url = "/saglik/"
 
     def test_queries_the_database_and_says_ok(self):
-        with self.assertNumQueries(1):
+        # One keep-alive query plus the two clean-up deletes.
+        with self.assertNumQueries(3):
             resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json(), {"ok": True})
         self.assertIn("no-cache", resp["Cache-Control"])
+
+    def test_prunes_security_counters_older_than_a_day(self):
+        # The privacy page promises IP records go within about a day, even
+        # when no later write in the same scope would prune them.
+        from datetime import timedelta
+        from django.utils import timezone
+        from accounts.models import LoginAttempt, RateEvent
+        old = timezone.now() - timedelta(days=1, minutes=1)
+        fresh = timezone.now() - timedelta(hours=23)
+        LoginAttempt.objects.create(key="10.0.0.1", failures=2, last_failure_at=old)
+        LoginAttempt.objects.create(key="10.0.0.2", failures=1, last_failure_at=fresh)
+        RateEvent.objects.create(scope="vote", key="10.0.0.1", created_at=old)
+        RateEvent.objects.create(scope="reset-mail", key="a" * 64, created_at=old)
+        RateEvent.objects.create(scope="vote", key="10.0.0.2", created_at=fresh)
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+        self.assertEqual(list(LoginAttempt.objects.values_list("key", flat=True)), ["10.0.0.2"])
+        self.assertEqual(list(RateEvent.objects.values_list("key", flat=True)), ["10.0.0.2"])
+
+    @override_settings(CRON_SECRET="gizli-deger")
+    def test_unauthorised_call_prunes_nothing(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from accounts.models import RateEvent
+        RateEvent.objects.create(scope="vote", key="10.0.0.1",
+                                 created_at=timezone.now() - timedelta(days=2))
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.assertEqual(RateEvent.objects.count(), 1)
 
     def test_get_only(self):
         self.assertEqual(self.client.post(self.url).status_code, 405)
@@ -117,6 +145,60 @@ class VercelConfigTests(SimpleTestCase):
         # The Supabase project is in ap-northeast-1 (Tokyo); in the default US
         # region every query crossed the Pacific. Hobby allows one region.
         self.assertEqual(self.load()["regions"], ["hnd1"])
+
+
+class ContentSecurityPolicyTests(TestCase):
+    """The CSP header is sent and allows every inline script the pages contain."""
+
+    HEADER = "Content-Security-Policy-Report-Only"
+
+    def test_header_on_pages(self):
+        for path in ("/", "/giris/", "/gizlilik/", "/yok-boyle-sayfa/"):
+            policy = self.client.get(path).headers.get(self.HEADER, "")
+            for part in ("default-src 'self'", "object-src 'none'", "frame-ancestors 'none'",
+                         "base-uri 'none'", "form-action 'self'"):
+                self.assertIn(part, policy, path)
+            self.assertNotIn("unsafe-eval", policy)
+
+    def test_inline_scripts_are_hashed(self):
+        import base64
+        import hashlib
+        for path in ("/", "/giris/", "/yok-boyle-sayfa/"):
+            resp = self.client.get(path)
+            policy = resp.headers[self.HEADER]
+            script_src = next(d for d in policy.split(";") if d.strip().startswith("script-src"))
+            self.assertNotIn("unsafe-inline", script_src)
+            bodies = re.findall(r"<script>(.*?)</script>", resp.content.decode(), re.S)
+            self.assertTrue(bodies, path)
+            for body in bodies:
+                digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+                self.assertIn(f"'sha256-{digest}'", script_src, path)
+
+    def test_other_security_headers(self):
+        for path in ("/", "/yok-boyle-sayfa/"):
+            resp = self.client.get(path)
+            self.assertIn("camera=()", resp.headers["Permissions-Policy"], path)
+            self.assertIn("geolocation=()", resp.headers["Permissions-Policy"], path)
+            self.assertEqual(resp.headers["X-Content-Type-Options"], "nosniff")
+            self.assertEqual(resp.headers["X-Frame-Options"], "DENY")
+            self.assertEqual(resp.headers["Referrer-Policy"], "same-origin")
+
+    def test_hsts_only_when_debug_is_off(self):
+        # Decided at import time from DJANGO_DEBUG; the value itself is what matters.
+        if settings.DEBUG:
+            self.assertFalse(getattr(settings, "SECURE_HSTS_SECONDS", 0))
+        else:
+            self.assertGreaterEqual(settings.SECURE_HSTS_SECONDS, 180 * 24 * 60 * 60)
+            self.assertFalse(getattr(settings, "SECURE_HSTS_INCLUDE_SUBDOMAINS", False))
+
+    def test_standalone_error_page_script_matches_too(self):
+        import base64
+        import hashlib
+        from django.template.loader import render_to_string
+        html = render_to_string("500.html")
+        body = re.search(r"<script>(.*?)</script>", html, re.S).group(1)
+        digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+        self.assertIn(f"'sha256-{digest}'", settings.SECURE_CSP_REPORT_ONLY["script-src"])
 
 
 class LegalPageTests(TestCase):

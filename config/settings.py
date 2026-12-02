@@ -1,10 +1,13 @@
 """Django settings for Kararsizim."""
+import base64
+import hashlib
 import os
 from email.utils import parseaddr
 import sys
 from pathlib import Path
 
 import dj_database_url
+from django.utils.csp import CSP
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -50,6 +53,8 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
+    "config.middleware.PermissionsPolicyMiddleware",
     # Last, so request.user and messages are available to the 405 page.
     "config.middleware.FriendlyMethodNotAllowedMiddleware",
 ]
@@ -188,7 +193,40 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+
+
+def _inline_script_hash(template):
+    """CSP hash of the one inline <script> in `template` (the pre-paint theme pick).
+
+    Computed from the file itself, so editing the script never leaves a stale
+    hash behind. It works on the standalone error pages too, which render
+    without a request (so a nonce would not be available there).
+    """
+    text = (BASE_DIR / "templates" / template).read_text(encoding="utf-8")
+    body = text[text.index("<script>") + len("<script>"):text.index("</script>")]
+    digest = base64.b64encode(hashlib.sha256(body.encode()).digest()).decode()
+    return f"'sha256-{digest}'"
+
+
+# Content Security Policy (Django's built-in middleware). Report-only for now:
+# browsers log what the policy would block but block nothing, so it can be
+# switched to SECURE_CSP once no violations show up. Every script and font is
+# served from this site; style attributes on the result bars need 'unsafe-inline'.
+SECURE_CSP_REPORT_ONLY = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, _inline_script_hash("partials/_theme_init.html")],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "object-src": [CSP.NONE],
+    "base-uri": [CSP.NONE],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+}
+
 if not DEBUG:
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    # HTTPS only for a year. No includeSubDomains/preload: a future custom
+    # domain's other subdomains shouldn't be forced onto HTTPS by this app.
+    # (*.vercel.app is already HTTPS-only: the whole .app TLD is preloaded.)
+    SECURE_HSTS_SECONDS = 365 * 24 * 60 * 60

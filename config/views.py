@@ -8,6 +8,7 @@ from django.views.decorators.http import require_GET
 
 from django.shortcuts import render
 
+from accounts import throttle
 from polls.models import Poll
 
 logger = logging.getLogger(__name__)
@@ -32,6 +33,9 @@ def health(request):
             return JsonResponse({"ok": False}, status=401)
     try:
         Poll.objects.exists()
+        # Also the daily clean-up of security counters (IPs, hashed addresses),
+        # see the retention section of the privacy page.
+        throttle.prune_old()
     except Exception:
         logger.exception("Health check could not reach the database")
         return JsonResponse({"ok": False}, status=503)

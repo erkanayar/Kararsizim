@@ -62,6 +62,12 @@ class RegisterForm(forms.Form):
         "Zorunlu değil: boş bırakıp sonra profilinden de ekleyebilirsin.",
     )
 
+    # Age declaration (user's decision, 5651 ek md. 4/7: social networks may not
+    # serve under-15s). A statement of fact, not consent; it is not stored.
+    age = forms.BooleanField(
+        label="15 yaşını doldurdum.",
+        error_messages={"required": "Kayıt olmak için 15 yaşını doldurmuş olmalısın."},
+    )
     # Clickwrap acceptance of the terms (user's decision). The KVKK notice is
     # information, not something to "accept", so it is only linked below the form.
     terms = forms.BooleanField(

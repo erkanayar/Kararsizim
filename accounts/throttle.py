@@ -76,6 +76,20 @@ def record_failure(request):
     LoginAttempt.objects.filter(last_failure_at__lt=now - RETENTION).delete()
 
 
+def prune_old():
+    """Delete counters older than RETENTION, whatever their scope.
+
+    Writes prune as they go, but a scope or IP that goes quiet would keep its
+    last rows; the daily /saglik/ cron calls this so the privacy page's
+    retention promise holds even then.
+    """
+    from .models import LoginAttempt, RateEvent
+
+    cutoff = timezone.now() - RETENTION
+    LoginAttempt.objects.filter(last_failure_at__lt=cutoff).delete()
+    RateEvent.objects.filter(created_at__lt=cutoff).delete()
+
+
 def on_login_failed(sender, credentials, request=None, **kwargs):
     record_failure(request)
 

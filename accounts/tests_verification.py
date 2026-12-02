@@ -19,7 +19,7 @@ PASSWORD = "Guclu-Parola-91"
 def signup(client, n, ip="10.0.0.1"):
     return client.post(reverse("register"), {
         "username": f"yeni_{n}", "email": f"yeni{n}@example.com",
-        "password1": PASSWORD, "password2": PASSWORD, "terms": "on",
+        "password1": PASSWORD, "password2": PASSWORD, "age": "on", "terms": "on",
     }, REMOTE_ADDR=ip)
 
 

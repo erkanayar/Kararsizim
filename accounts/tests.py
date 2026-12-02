@@ -22,6 +22,7 @@ VALID = {
     "email": "ayse@example.com",
     "password1": "Guclu-Parola-91",
     "password2": "Guclu-Parola-91",
+    "age": "on",
     "terms": "on",
 }
 
@@ -36,14 +37,29 @@ class RegisterTests(TestCase):
         resp = self.client.post(reverse("register"), {**data, "terms": ""})
         self.assertFalse(User.objects.exists())
 
+    def test_age_must_be_declared(self):
+        # 5651 ek md. 4/7: no accounts for under-15s (user's decision: declaration at sign-up).
+        data = {k: v for k, v in VALID.items() if k != "age"}
+        resp = self.client.post(reverse("register"), data)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Kayıt olmak için 15 yaşını doldurmuş olmalısın.")
+        self.assertFalse(User.objects.exists())
+        html = self.client.get(reverse("register")).content.decode()
+        box = re.search(r'<input type="checkbox" name="age"[^>]*>', html).group(0)
+        self.assertIn("required", box)
+        self.assertNotIn("checked", box)
+        self.assertIn("15 yaşını doldurdum.", html)
+        self.assertContains(self.client.get(reverse("terms")), "15 yaşını doldurmuş olmalısın")
+
     def test_terms_checkbox_unticked_with_link_and_kvkk_only_linked(self):
         html = self.client.get(reverse("register")).content.decode()
         box = re.search(r'<input type="checkbox" name="terms"[^>]*>', html).group(0)
         self.assertIn("required", box)
         self.assertNotIn("checked", box)
         self.assertIn('href="/kullanim-kosullari/" target="_blank" rel="noopener">Kullanım Koşulları</a>', html)
-        # The KVKK notice is information, never something to tick (KVKK guidance).
-        self.assertEqual(html.count('type="checkbox"'), 1)
+        # The KVKK notice is information, never something to tick (KVKK guidance):
+        # the only boxes are the age declaration and the terms.
+        self.assertEqual(html.count('type="checkbox"'), 2)
         self.assertIn('href="/gizlilik/">Gizlilik ve KVKK Aydınlatma Metni</a>', html)
         self.assertNotIn("kabul etmiş olursun", html)
 

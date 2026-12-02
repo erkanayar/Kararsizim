@@ -91,7 +91,9 @@ class Vote(models.Model):
         super().save(*args, **kwargs)
 
 
-COMMENT_MAX_LENGTH = 500
+# Enforced by CommentForm (user's decision: 300). The column is a TextField,
+# so changing the limit needs no migration.
+COMMENT_MAX_LENGTH = 300
 
 
 class Comment(models.Model):

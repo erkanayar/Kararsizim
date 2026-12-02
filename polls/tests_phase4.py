@@ -153,14 +153,22 @@ class CommentCreateTests(TestCase):
         self.client.force_login(self.voter)
         for text in ("", "   \n  "):
             self.assertContains(self.post(text), "Yorum boş olamaz", status_code=400)
-        resp = self.post("x" * 501)
-        self.assertContains(resp, "en fazla 500 karakter", status_code=400)
-        self.assertContains(resp, "x" * 501, status_code=400)  # what was typed is kept
+        resp = self.post("x" * 301)
+        self.assertContains(resp, "en fazla 300 karakter olabilir (şu an 301)", status_code=400)
+        self.assertContains(resp, "x" * 301, status_code=400)  # what was typed is kept
         self.assertEqual(Comment.objects.count(), 0)
+
+    def test_exactly_300_allowed_and_textarea_says_300(self):
+        self.client.force_login(self.voter)
+        page = self.client.get(reverse("poll_detail", args=[self.poll.pk]))
+        self.assertContains(page, 'maxlength="300"')
+        self.assertContains(page, 'data-counter="300"')
+        self.assertEqual(self.post("y" * 300).status_code, 302)
+        self.assertEqual(len(Comment.objects.get().text), 300)
 
     def test_crlf_counts_as_one_character_and_blank_lines_collapse(self):
         self.client.force_login(self.voter)
-        text = ("a" * 249) + "\r\n" + ("b" * 250)  # 500 after normalising, 501 raw
+        text = ("a" * 149) + "\r\n" + ("b" * 150)  # 300 after normalising, 301 raw
         self.assertEqual(self.post(text).status_code, 302)
         self.post_clear_rate()
         self.post("bir\r\n\r\n\r\n\r\niki")

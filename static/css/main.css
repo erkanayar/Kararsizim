@@ -443,9 +443,28 @@ small { display: block; }
 /* preset avatar pictures carry their own coloured circle */
 .avatar-img { display: block; background: none; object-fit: cover; }
 
-/* settings: avatar picker (radio buttons, works without JS) */
+/* own profile: click the avatar to pick another (a <details> popover, works without JS) */
+.avatar-edit { position: relative; flex: none; }
+.avatar-edit-toggle { list-style: none; position: relative; display: block; cursor: pointer; border-radius: 50%; }
+.avatar-edit-toggle::-webkit-details-marker { display: none; }
+.avatar-edit-toggle:hover .avatar, .avatar-edit[open] .avatar-edit-toggle .avatar { box-shadow: 0 0 0 3px var(--primary-soft); }
+.avatar-edit-toggle:focus-visible { outline: 2px solid var(--link); outline-offset: 3px; }
+.avatar-edit-badge {
+  position: absolute; right: -2px; bottom: -2px; width: 1.4rem; height: 1.4rem; border-radius: 50%;
+  display: grid; place-items: center; font-size: .75rem; line-height: 1;
+  background: var(--surface); color: var(--link); border: 1px solid var(--border-strong);
+}
+.avatar-edit .avatar-picker {
+  position: absolute; left: 0; top: calc(100% + .5rem); z-index: 20; width: min(320px, calc(100vw - 2rem));
+  background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-hover); padding: 1rem;
+}
+.avatar-picker legend { font-size: .95rem; margin-bottom: .6rem; }
+.avatar-edit .avatar-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }  /* 9 choices = 3 x 3 */
+
+/* avatar picker grid (radio buttons) */
 .avatar-picker fieldset { border: 0; margin: 0 0 1rem; padding: 0; }
-.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .6rem; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(76px, 1fr)); gap: .5rem; }
 .avatar-option {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem;
   padding: .6rem .3rem; margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md);

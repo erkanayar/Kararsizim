@@ -1,4 +1,4 @@
-"""Preset avatars: choosing one in the settings and showing it everywhere."""
+"""Preset avatars: picking one on one's own profile and showing it everywhere."""
 from django.contrib.auth import get_user_model
 from django.contrib.staticfiles import finders
 from django.test import TestCase
@@ -17,28 +17,45 @@ class AvatarTests(TestCase):
         self.user = User.objects.create_user("ayse", "ayse@example.com", PASSWORD,
                                              email_verified=True)
         self.client.force_login(self.user)
-        self.url = reverse("account_settings")
+        self.url = reverse("avatar_update")
+        self.profile = "/@ayse/"
 
-    def choose(self, value, user=None):
-        return self.client.post(self.url, {"action": "avatar", "avatar": value})
+    def choose(self, value, **extra):
+        return self.client.post(self.url, {"avatar": value, **extra})
 
     def test_every_preset_has_a_static_file(self):
         for key, _ in AVATARS:
             self.assertIsNotNone(finders.find(f"img/avatars/{key}.svg"), key)
 
-    def test_settings_lists_all_avatars_and_marks_current(self):
-        resp = self.client.get(self.url)
+    def test_own_profile_lists_all_avatars_and_marks_current(self):
+        resp = self.client.get(self.profile)
+        self.assertContains(resp, 'class="avatar-edit"')
+        self.assertContains(resp, f'action="{self.url}"')
         for key, label in AVATARS:
             self.assertContains(resp, f'value="{key}"')
             self.assertContains(resp, label)
         self.assertContains(resp, 'name="avatar" value="" checked')
 
+    def test_other_profiles_and_guests_get_no_picker(self):
+        User.objects.create_user("baska", "baska@example.com", PASSWORD)
+        self.assertNotContains(self.client.get("/@baska/"), "avatar-edit")
+        self.client.logout()
+        self.assertNotContains(self.client.get(self.profile), "avatar-edit")
+
+    def test_settings_points_to_profile_instead(self):
+        resp = self.client.get(reverse("account_settings"))
+        self.assertNotContains(resp, 'name="avatar"')
+        self.assertContains(resp, "Avatarını ve profil yazını")
+        self.assertContains(resp, f'href="{self.profile}"')
+
     def test_choose_and_reset(self):
         resp = self.choose("tilki")
-        self.assertRedirects(resp, self.url + "#avatar", fetch_redirect_response=False)
+        self.assertRedirects(resp, self.profile, fetch_redirect_response=False)
         self.user.refresh_from_db()
         self.assertEqual(self.user.avatar, "tilki")
-        self.assertContains(self.client.get(self.url), 'value="tilki" checked')
+        page = self.client.get(self.profile)
+        self.assertContains(page, "Avatarın güncellendi")
+        self.assertContains(page, 'value="tilki" checked')
         self.choose("")
         self.user.refresh_from_db()
         self.assertEqual(self.user.avatar, "")
@@ -46,8 +63,9 @@ class AvatarTests(TestCase):
     def test_unknown_or_path_like_value_rejected(self):
         self.choose("kedi")
         for bad in ("ejderha", "../../secret", "kedi.svg", "https://evil.example/x.png"):
-            resp = self.client.post(self.url, {"action": "avatar", "avatar": bad}, follow=True)
-            self.assertContains(resp, "Listeden bir avatar seç")
+            resp = self.choose(bad)
+            self.assertRedirects(resp, self.profile, fetch_redirect_response=False)
+            self.assertContains(self.client.get(self.profile), "Listeden bir avatar seç")
         self.user.refresh_from_db()
         self.assertEqual(self.user.avatar, "kedi")
 
@@ -59,11 +77,12 @@ class AvatarTests(TestCase):
         self.assertNotContains(resp, "../../x")
         self.assertContains(resp, f'avatar-{self.user.avatar_slot}" aria-hidden="true">A<')
 
-    def test_requires_login_and_only_changes_own_account(self):
+    def test_post_only_login_required_and_only_own_account(self):
         other = User.objects.create_user("baska", "baska@example.com", PASSWORD)
-        self.client.post(self.url, {"action": "avatar", "avatar": "panda", "user": other.pk})
+        self.choose("panda", user=other.pk, username="baska")
         other.refresh_from_db()
         self.assertEqual(other.avatar, "")
+        self.assertEqual(self.client.get(self.url).status_code, 405)
         self.client.logout()
         resp = self.choose("ayi")
         self.assertEqual(resp.status_code, 302)
@@ -75,7 +94,10 @@ class AvatarTests(TestCase):
         self.choose("penguen")
         img = "img/avatars/penguen.svg"
         self.assertContains(self.client.get(reverse("feed")), img)
-        self.assertContains(self.client.get("/@ayse/"), img)
+        User.objects.create_user("baska", "baska@example.com", PASSWORD)
+        self.client.force_login(User.objects.get(username="baska"))
+        self.assertContains(self.client.get(self.profile), img)  # seen by others too
+        self.client.force_login(self.user)
         poll = Poll.objects.create(author=self.user, question="Deniz mi dağ mı?")
         choice = Choice.objects.create(poll=poll, text="Deniz", order=0)
         Choice.objects.create(poll=poll, text="Dağ", order=1)
@@ -85,6 +107,7 @@ class AvatarTests(TestCase):
         self.assertGreaterEqual(page.count(img), 3)  # header, comment, comment box
 
     def test_without_choice_initial_is_shown(self):
-        resp = self.client.get("/@ayse/")
+        self.client.logout()
+        resp = self.client.get(self.profile)
         self.assertNotContains(resp, "img/avatars/")
         self.assertContains(resp, 'avatar avatar-lg avatar-')

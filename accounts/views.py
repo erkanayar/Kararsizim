@@ -21,7 +21,6 @@ from django.views.decorators.http import require_POST
 from . import throttle
 from .forms import (AvatarForm, BioForm, LoginForm, RegisterForm, ResetRequestForm,
                     UsernameChangeForm)
-from .models import AVATARS
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -141,19 +140,9 @@ class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView)
 
 @login_required
 def account_settings(request):
-    """Change avatar, username or password; each form posts its own `action`."""
+    """Change username or password; each form posts its own `action`."""
     user = request.user
     action = request.POST.get("action") if request.method == "POST" else None
-
-    if action == "avatar":
-        avatar_form = AvatarForm(request.POST)
-        if avatar_form.is_valid():
-            user.avatar = avatar_form.cleaned_data["avatar"]
-            user.save(update_fields=["avatar"])
-            messages.success(request, "Avatarın güncellendi.")
-        else:
-            messages.error(request, "Listeden bir avatar seç.")
-        return redirect(reverse("account_settings") + "#avatar")
 
     username_form = UsernameChangeForm(user, request.POST if action == "username" else None)
     password_form = PasswordChangeForm(user, request.POST if action == "password" else None)
@@ -191,8 +180,24 @@ def account_settings(request):
     return render(request, "accounts/settings.html", {
         "username_form": username_form,
         "password_form": password_form,
-        "avatar_choices": AVATARS,
     })
+
+
+@require_POST
+@login_required
+def avatar_update(request):
+    """Save the avatar picked on one's own profile page.
+
+    Always edits request.user, so there is no way to target someone else.
+    """
+    form = AvatarForm(request.POST)
+    if form.is_valid():
+        request.user.avatar = form.cleaned_data["avatar"]
+        request.user.save(update_fields=["avatar"])
+        messages.success(request, "Avatarın güncellendi.")
+    else:
+        messages.error(request, "Listeden bir avatar seç.")
+    return redirect("user_polls", username=request.user.username)
 
 
 @require_POST

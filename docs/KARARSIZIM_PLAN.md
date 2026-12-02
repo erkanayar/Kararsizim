@@ -349,7 +349,7 @@ CSRF_TRUSTED_ORIGINS=https://*.vercel.app
 - *(yapıldı)* Kapanan anketler yalnızca "Kapananlar" sekmesinde listelenir (detay ve profil sayfalarında görünmeye devam eder)
 - *(yapıldı)* Canlı güncelleme: sayfa yenilenmeden yeni anketler ve yeni oylar görünür (dakikada bir kontrol, sekme görünürken ve son 5 dakikada etkileşim varken; ücretsiz sürüm limitleri için seyrek tutuldu)
 - *(yapıldı)* Anketin sahibi kendi anketinin oy yüzdelerini oy vermeden de görür (oy butonları kalır, isterse oy verebilir); başka kimse oy vermeden yüzde göremez
-- *(yapıldı)* Avatar seçimi: fotoğraf yükleme yok; kullanıcı Ayarlar'dan 8 hazır hayvan avatarından birini (kedi, köpek, tilki, baykuş, panda, tavşan, ayı, penguen) ya da renkli baş harfini seçer. Avatar menüde, profilde ve yorumlarda görünür. İleride sayı artırılabilir.
+- *(yapıldı)* Avatar seçimi: fotoğraf yükleme yok; kullanıcı kendi profil sayfasında avatarına tıklayıp 8 hazır hayvan avatarından birini (kedi, köpek, tilki, baykuş, panda, tavşan, ayı, penguen) ya da renkli baş harfini seçer; Ayarlar sayfası profile yönlendirir. Avatar menüde, profilde ve yorumlarda görünür. İleride sayı artırılabilir.
 - *(yapıldı)* Uygunsuz içerik bildirme: giriş yapmış kullanıcı bir anketi veya yorumu sebep seçerek bir kez bildirebilir; hiçbir şey otomatik gizlenmez, bildirimler Django admin'de incelenir ve gerekirse içerik oradan silinir
 - *(yapıldı)* Sorgu optimizasyonu: akış, profil ve anket sayfası içerik arttıkça sabit sayıda sorguyla çalışır (testle korunuyor). Sayaç önbelleği eklenmedi; bu ölçekte gerek yok
 

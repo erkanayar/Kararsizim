@@ -3,7 +3,38 @@
 {% block title %}@{{ profile_user.username }}{% endblock %}
 {% block content %}
 <header class="profile-head">
-  {% include "partials/_avatar.html" with u=profile_user size="avatar-lg" %}
+  {% if avatar_choices %}
+    {# Owner only. <details> opens without JS; avatar-edit.js adds outside-click/Escape closing. #}
+    <details class="avatar-edit">
+      <summary class="avatar-edit-toggle" aria-label="Avatarını değiştir">
+        {% include "partials/_avatar.html" with u=profile_user size="avatar-lg" %}
+        <span class="avatar-edit-badge" aria-hidden="true">✎</span>
+      </summary>
+      <form method="post" action="{% url 'avatar_update' %}" class="avatar-picker">
+        {% csrf_token %}
+        <fieldset>
+          <legend>Avatarını seç</legend>
+          <div class="avatar-grid">
+            <label class="avatar-option">
+              <input type="radio" name="avatar" value=""{% if not user.avatar_path %} checked{% endif %}>
+              <span class="avatar avatar-lg avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
+              <span class="avatar-name">Baş harfim</span>
+            </label>
+            {% for key, label in avatar_choices %}
+              <label class="avatar-option">
+                <input type="radio" name="avatar" value="{{ key }}"{% if user.avatar == key %} checked{% endif %}>
+                <img class="avatar avatar-img avatar-lg" src="{% static 'img/avatars/'|add:key|add:'.svg' %}" alt="" width="112" height="112">
+                <span class="avatar-name">{{ label }}</span>
+              </label>
+            {% endfor %}
+          </div>
+        </fieldset>
+        <button type="submit" class="btn btn-small">Kaydet</button>
+      </form>
+    </details>
+  {% else %}
+    {% include "partials/_avatar.html" with u=profile_user size="avatar-lg" %}
+  {% endif %}
   <div>
     <h1>@{{ profile_user.username }}</h1>
     <p class="muted">{{ page.paginator.count }} anket</p>

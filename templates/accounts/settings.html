@@ -1,35 +1,7 @@
 {% extends "base.html" %}
-{% load static %}
 {% block title %}Ayarlar{% endblock %}
 {% block content %}
 <h1 class="settings-title">Ayarlar</h1>
-
-<section class="panel settings-panel" id="avatar" aria-labelledby="avatar-heading">
-  <h2 id="avatar-heading">Avatar</h2>
-  <p class="muted">Menüde, profilinde ve yorumlarında bu görünür.</p>
-  <form method="post" class="avatar-picker">
-    {% csrf_token %}
-    <input type="hidden" name="action" value="avatar">
-    <fieldset>
-      <legend class="sr-only">Avatarını seç</legend>
-      <div class="avatar-grid">
-        <label class="avatar-option">
-          <input type="radio" name="avatar" value=""{% if not user.avatar_path %} checked{% endif %}>
-          <span class="avatar avatar-lg avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
-          <span class="avatar-name">Baş harfim</span>
-        </label>
-        {% for key, label in avatar_choices %}
-          <label class="avatar-option">
-            <input type="radio" name="avatar" value="{{ key }}"{% if user.avatar == key %} checked{% endif %}>
-            <img class="avatar avatar-img avatar-lg" src="{% static 'img/avatars/'|add:key|add:'.svg' %}" alt="" width="112" height="112">
-            <span class="avatar-name">{{ label }}</span>
-          </label>
-        {% endfor %}
-      </div>
-    </fieldset>
-    <button type="submit" class="btn">Avatarı kaydet</button>
-  </form>
-</section>
 
 <section class="panel settings-panel" aria-labelledby="username-heading">
   <h2 id="username-heading">Kullanıcı adı</h2>
@@ -43,8 +15,8 @@
 </section>
 
 <section class="panel settings-panel" aria-labelledby="bio-heading">
-  <h2 id="bio-heading">Profil yazısı</h2>
-  <p class="muted">Profil yazını doğrudan profil sayfandan ekleyip düzenleyebilirsin.</p>
+  <h2 id="bio-heading">Avatar ve profil yazısı</h2>
+  <p class="muted">Avatarını ve profil yazını doğrudan profil sayfandan değiştirebilirsin: avatarına tıkla ya da yazının altındaki bağlantıyı kullan.</p>
   <a class="btn btn-soft" href="{% url 'user_polls' user.username %}">Profiline git</a>
 </section>
 

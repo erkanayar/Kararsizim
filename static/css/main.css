@@ -110,7 +110,11 @@ a { color: var(--link); }
   display: flex; align-items: center; justify-content: space-between; gap: .5rem;
   flex-wrap: wrap;
 }
-.logo { color: var(--text); font-weight: 800; font-size: 1.1rem; text-decoration: none; }
+.logo { display: inline-flex; align-items: center; gap: .5rem; color: var(--text); font-weight: 800; font-size: 1.1rem; text-decoration: none; }
+.logo-icon { display: block; width: 28px; height: 28px; border-radius: 7px; flex: none; }
+/* phones: the icon alone, otherwise the header buttons wrap to a second row
+   (the link keeps its name via aria-label) */
+@media (max-width: 420px) { .logo-text { display: none; } }
 .nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .nav form { margin: 0; }
 .theme-toggle {

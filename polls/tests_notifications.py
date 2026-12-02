@@ -155,6 +155,25 @@ class NotificationTests(TestCase):
         self.client.force_login(self.author)
         self.assertContains(self.client.get(reverse("feed")), ">9+<")
 
+    def test_live_update_response_carries_badge(self):
+        # live-update.js refreshes the badge from these two ids.
+        self.client.force_login(self.author)
+        resp = self.client.get(reverse("feed"), HTTP_X_LIVE_UPDATE="1")
+        self.assertContains(resp, 'id="user-menu-toggle"')
+        self.assertContains(resp, 'id="notif-link"')
+        self.assertNotContains(resp, 'class="notif-badge"')
+        self.comment_as(self.voter)
+        self.client.force_login(self.author)
+        resp = self.client.get(reverse("feed"), HTTP_X_LIVE_UPDATE="1")
+        self.assertContains(resp, 'class="notif-badge"')
+        self.assertContains(resp, "1 yeni bildirim")
+
+    def test_live_update_script_refreshes_badge(self):
+        from django.conf import settings
+        js = (settings.BASE_DIR / "static/js/live-update.js").read_text(encoding="utf-8")
+        self.assertIn('getElementById("user-menu-toggle")', js)
+        self.assertIn('getElementById("notif-link")', js)
+
     def test_guest_pays_no_notification_query(self):
         with CaptureQueriesContext(connection) as ctx:
             self.client.get(reverse("feed"))

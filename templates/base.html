@@ -22,7 +22,7 @@
           <a class="btn btn-small" href="{% url 'poll_create' %}">+ Anket oluştur</a>
           {# <details> opens and closes without JS; user-menu.js only adds outside-click/Escape closing. #}
           <details class="user-menu">
-            <summary class="user-menu-toggle" aria-label="Hesap menüsü: @{{ user.username }}{% if unread_notifications %}, {{ unread_notifications }} yeni bildirim{% endif %}">
+            <summary class="user-menu-toggle" id="user-menu-toggle" aria-label="Hesap menüsü: @{{ user.username }}{% if unread_notifications %}, {{ unread_notifications }} yeni bildirim{% endif %}">
               {% include "partials/_avatar.html" with u=user size="" %}
               {% if unread_notifications %}<span class="notif-badge" aria-hidden="true">{% if unread_notifications > 9 %}9+{% else %}{{ unread_notifications }}{% endif %}</span>{% endif %}
             </summary>
@@ -31,7 +31,7 @@
                 <strong>@{{ user.username }}</strong>
                 <small class="muted">Profilim</small>
               </a>
-              <a class="user-menu-item" href="{% url 'notifications' %}"{% if request.resolver_match.url_name == 'notifications' %} aria-current="page"{% endif %}><span aria-hidden="true">🔔</span> Bildirimler{% if unread_notifications %} <span class="notif-count">{{ unread_notifications }}<span class="sr-only"> yeni</span></span>{% endif %}</a>
+              <a class="user-menu-item" id="notif-link" href="{% url 'notifications' %}"{% if request.resolver_match.url_name == 'notifications' %} aria-current="page"{% endif %}><span aria-hidden="true">🔔</span> Bildirimler{% if unread_notifications %} <span class="notif-count">{{ unread_notifications }}<span class="sr-only"> yeni</span></span>{% endif %}</a>
               <a class="user-menu-item" href="{% url 'account_settings' %}"{% if request.resolver_match.url_name == 'account_settings' %} aria-current="page"{% endif %}><span aria-hidden="true">⚙</span> Ayarlar</a>
               <form method="post" action="{% url 'logout' %}">
                 {% csrf_token %}

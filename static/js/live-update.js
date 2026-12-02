@@ -10,6 +10,8 @@
 //  - New or removed polls change the list itself. That is swapped in at once
 //    when the visitor is at the top of an idle page; otherwise a "Yeni
 //    anketler var" button appears so nothing jumps under their cursor.
+//  - The header's unread-notification badge and the "Bildirimler" count in
+//    the account menu are refreshed from the same response.
 (function () {
   const INTERVAL = 60000;        // user's decision: once a minute
   const MAX_INTERVAL = 300000;   // back-off ceiling while failing
@@ -93,7 +95,24 @@
     };
   }
 
+  // Header: unread badge on the avatar (and its spoken label) and the count
+  // next to "Bildirimler". Only text and one attribute change, so an open
+  // menu stays open and nothing under the cursor moves.
+  function updateNotifications(doc) {
+    const toggle = document.getElementById("user-menu-toggle");
+    const freshToggle = doc.getElementById("user-menu-toggle");
+    if (toggle && freshToggle) {
+      if (toggle.innerHTML !== freshToggle.innerHTML) toggle.innerHTML = freshToggle.innerHTML;
+      const label = freshToggle.getAttribute("aria-label");
+      if (toggle.getAttribute("aria-label") !== label) toggle.setAttribute("aria-label", label);
+    }
+    const link = document.getElementById("notif-link");
+    const freshLink = doc.getElementById("notif-link");
+    if (link && freshLink && link.innerHTML !== freshLink.innerHTML) link.innerHTML = freshLink.innerHTML;
+  }
+
   function apply(doc) {
+    updateNotifications(doc);
     // Never swap cards while a dialog is open: its form would be detached and
     // the visitor's "Sil" would silently do nothing.
     if (document.querySelector("dialog[open]")) return;

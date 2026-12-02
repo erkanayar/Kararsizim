@@ -320,21 +320,31 @@ small { display: block; }
 }
 .comment-list { list-style: none; margin: 0 0 1rem; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
 .comment {
-  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md);
-  padding: .75rem .9rem; scroll-margin-top: 1rem;
+  display: flex; gap: .7rem; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: .8rem .9rem; scroll-margin-top: 1rem; box-shadow: var(--shadow);
 }
 .comment:target { border-color: var(--link); }
-/* the poll author's own comments get an accent line */
-.comment.is-owner { border-left: 3px solid var(--link); padding-left: calc(.9rem - 2px); }
-.comment-meta { margin: 0 0 .3rem; font-size: .8rem; color: var(--text-muted); }
+.comment > .avatar { text-decoration: none; margin-top: .1rem; }
+.avatar-sm { width: 2.1rem; height: 2.1rem; font-size: .85rem; }
+/* the poll author's own comments: accent line and a light tint */
+.comment.is-owner {
+  border-left: 3px solid var(--link); padding-left: calc(.9rem - 2px);
+  background: color-mix(in srgb, var(--primary-soft) 55%, var(--surface));
+}
+.comment-body { flex: 1; min-width: 0; }
+.comment-head { display: flex; align-items: baseline; justify-content: space-between; gap: .75rem; margin: 0 0 .2rem; }
+.comment-meta { margin: 0; font-size: .875rem; min-width: 0; }
 .comment-author { color: var(--text); font-weight: 700; text-decoration: none; }
 .comment-author:hover { color: var(--link); text-decoration: underline; }
+.comment-time { color: var(--text-muted); font-size: .8rem; }
 .comment-badge {
-  display: inline-block; margin-left: .3rem; padding: .05rem .45rem; border-radius: 999px;
+  display: inline-block; margin-left: .2rem; padding: .05rem .45rem; border-radius: 999px;
   background: var(--primary-soft); color: var(--link); font-size: .72rem; font-weight: 700;
 }
-.comment-text { margin: 0; overflow-wrap: anywhere; }
-.comment-actions { display: flex; justify-content: flex-end; align-items: center; gap: .9rem; margin-top: .4rem; font-size: .8rem; }
+.comment.is-owner .comment-badge { background: var(--surface); }
+.comment-text { margin: 0; line-height: 1.55; overflow-wrap: anywhere; }
+.comment-actions { display: flex; align-items: center; gap: .8rem; flex: none; font-size: .8rem; }
 .comment-actions form { margin: 0; }
 /* With a mouse, Sil / Bildir appear on hover or keyboard focus; on touch screens they stay visible. */
 @media (hover: hover) {
@@ -343,8 +353,24 @@ small { display: block; }
   .comment:focus-within .comment-actions,
   .comment-actions:has(details[open]) { opacity: 1; }
 }
-.comment-form textarea { resize: vertical; }
-.comment-form .btn { margin-top: .5rem; }
+/* comment box: avatar + a one-line field that grows when used, counter and send button below */
+.comment-form { margin: 0; }
+.composer {
+  display: flex; gap: .7rem; align-items: flex-start;
+  background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg);
+  padding: .8rem .9rem; box-shadow: var(--shadow); transition: border-color .15s ease, box-shadow .15s ease;
+}
+.composer:focus-within { border-color: var(--link); box-shadow: 0 0 0 3px var(--primary-soft); }
+.composer-main { flex: 1; min-width: 0; }
+.composer textarea {
+  display: block; resize: none; min-height: 2.4rem; padding: .45rem .7rem;
+  background: var(--bg); border-color: var(--border); border-radius: var(--radius-md);
+  line-height: 1.5; transition: min-height .15s ease;
+}
+.composer textarea:focus, .composer textarea:not(:placeholder-shown) { min-height: 5.5rem; resize: vertical; }
+.composer-foot { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; margin-top: .5rem; }
+.composer-foot .char-count { font-size: .8rem; }
+.composer:has(textarea:placeholder-shown) .composer-send { opacity: .55; }
 .comments-note {
   background: var(--surface); border: 1px dashed var(--border-strong); border-radius: var(--radius-md);
   padding: .75rem .9rem; margin: 0;

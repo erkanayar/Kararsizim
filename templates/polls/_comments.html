@@ -24,26 +24,32 @@
       <ol class="comment-list">
         {% for c in comments %}
           <li class="comment{% if c.author_id == poll.author_id %} is-owner{% endif %}" id="yorum-{{ c.pk }}">
-            <p class="comment-meta">
-              <a class="comment-author" href="{% url 'user_polls' c.author.username %}">@{{ c.author.username }}</a>
-              {% if c.author_id == poll.author_id %}<span class="comment-badge">Anketin sahibi</span>{% endif %}
-              · <time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|naturaltime }}</time>
-            </p>
-            <p class="comment-text">{{ c.text|linebreaksbr }}</p>
-            {% if c.can_delete or c.can_report %}
-              <div class="comment-actions">
-                {% if c.can_report %}
-                  {% url 'report_comment' c.pk as report_url %}
-                  {% include "polls/_report_form.html" with action=report_url what="yorumu" %}
-                {% endif %}
-                {% if c.can_delete %}
-                  <form method="post" action="{% url 'comment_delete' c.pk %}" data-confirm="Yorum kalıcı olarak silinir. Bu işlem geri alınamaz." data-confirm-title="Yorumu sil?" data-confirm-ok="Sil" data-confirm-tone="danger">
-                    {% csrf_token %}
-                    <button type="submit" class="link-danger">Sil</button>
-                  </form>
+            <a class="avatar avatar-sm avatar-{{ c.author.avatar_slot }}" href="{% url 'user_polls' c.author.username %}" aria-hidden="true" tabindex="-1">{{ c.author.username|first|upper }}</a>
+            <div class="comment-body">
+              {# Sil / Bildir sit on the name row, so they take no extra line. #}
+              <div class="comment-head">
+                <p class="comment-meta">
+                  <a class="comment-author" href="{% url 'user_polls' c.author.username %}">@{{ c.author.username }}</a>
+                  {% if c.author_id == poll.author_id %}<span class="comment-badge">Anketin sahibi</span>{% endif %}
+                  <span class="comment-time">· <time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|naturaltime }}</time></span>
+                </p>
+                {% if c.can_delete or c.can_report %}
+                  <div class="comment-actions">
+                    {% if c.can_report %}
+                      {% url 'report_comment' c.pk as report_url %}
+                      {% include "polls/_report_form.html" with action=report_url what="yorumu" %}
+                    {% endif %}
+                    {% if c.can_delete %}
+                      <form method="post" action="{% url 'comment_delete' c.pk %}" data-confirm="Yorum kalıcı olarak silinir. Bu işlem geri alınamaz." data-confirm-title="Yorumu sil?" data-confirm-ok="Sil" data-confirm-tone="danger">
+                        {% csrf_token %}
+                        <button type="submit" class="link-danger">Sil</button>
+                      </form>
+                    {% endif %}
+                  </div>
                 {% endif %}
               </div>
-            {% endif %}
+              <p class="comment-text">{{ c.text|linebreaksbr }}</p>
+            </div>
           </li>
         {% endfor %}
       </ol>
@@ -58,11 +64,19 @@
     {% if comment_form %}
       <form method="post" action="{% url 'comment_create' poll.pk %}" class="comment-form" novalidate>
         {% csrf_token %}
-        {% if comment_form.non_field_errors %}<ul class="errors" role="alert">{% for e in comment_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-        <label class="sr-only" for="{{ comment_form.text.id_for_label }}">{{ comment_form.text.label }}</label>
-        {{ comment_form.text }}
-        {% if comment_form.text.errors %}<ul class="errors" role="alert">{% for e in comment_form.text.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
-        <button type="submit" class="btn btn-small">Yorum yap</button>
+        <div class="composer">
+          <span class="avatar avatar-sm avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
+          <div class="composer-main">
+            <label class="sr-only" for="{{ comment_form.text.id_for_label }}">{{ comment_form.text.label }}</label>
+            {{ comment_form.text }}
+            {% if comment_form.non_field_errors %}<ul class="errors" role="alert">{% for e in comment_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            {% if comment_form.text.errors %}<ul class="errors" role="alert">{% for e in comment_form.text.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+            <div class="composer-foot">
+              <span data-counter-slot></span>
+              <button type="submit" class="btn btn-small composer-send">Gönder</button>
+            </div>
+          </div>
+        </div>
       </form>
     {% elif must_verify_to_comment %}
       <p class="muted comments-note">Yorum yazmak için önce e-posta adresini doğrula (sayfanın üstündeki uyarıya bak).</p>

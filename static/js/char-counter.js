@@ -10,7 +10,9 @@
       const out = document.createElement("small");
       out.className = "muted char-count";
       out.setAttribute("aria-live", "polite");
-      area.insertAdjacentElement("afterend", out);
+      // A form may reserve a spot for it (the comment box puts it next to "Gönder").
+      const slot = area.form && area.form.querySelector("[data-counter-slot]");
+      if (slot) slot.appendChild(out); else area.insertAdjacentElement("afterend", out);
 
       function update() {
         out.textContent = area.value.length + "/" + max;

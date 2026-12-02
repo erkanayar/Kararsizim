@@ -83,7 +83,7 @@ class CommentForm(forms.Form):
     text = forms.CharField(
         label="Yorumun", strip=False,
         widget=forms.Textarea(attrs={
-            "rows": 3, "maxlength": COMMENT_MAX_LENGTH, "data-counter": COMMENT_MAX_LENGTH,
+            "rows": 1, "maxlength": COMMENT_MAX_LENGTH, "data-counter": COMMENT_MAX_LENGTH,
             "placeholder": "Ne düşünüyorsun?",
         }),
         error_messages={"required": "Yorum boş olamaz."},

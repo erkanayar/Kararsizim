@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Kullanım Koşulları{% endblock %}
+{% block content %}
+<article class="legal panel">
+  <h1>Kullanım Koşulları</h1>
+  <p class="muted legal-updated">Son güncelleme: {{ updated }}</p>
+
+  <p>Kararsızım'ı kullanarak ve özellikle hesap açarak bu koşulları kabul etmiş olursun. Kişisel verilerinin nasıl işlendiği <a href="{% url 'privacy' %}">Gizlilik Politikası ve KVKK Aydınlatma Metni</a>'nde anlatılır.</p>
+
+  <h2>1. Hizmet</h2>
+  <p>Kararsızım, kullanıcıların kısa anketler açıp oy verdiği ve yorum yazdığı ücretsiz bir sitedir. Site <strong>{{ owner_name }}</strong> tarafından kişisel bir proje olarak işletilir. Hizmet "olduğu gibi" sunulur. Özellikleri değiştirebilir, geçici olarak durdurabilir veya tamamen sonlandırabiliriz.</p>
+
+  <h2>2. Hesabın</h2>
+  <ul>
+    <li>Siteyi kullanmak için en az 13 yaşında olmalısın. 18 yaşından küçüksen veli veya vasinin izniyle kullanmalısın.</li>
+    <li>Kayıtta kendi e-posta adresini kullanmalısın. Parolanı gizli tutmak senin sorumluluğundur.</li>
+    <li>Başkasını taklit eden ya da yanıltıcı kullanıcı adları kullanamazsın.</li>
+    <li>Hesabının silinmesini istersen {% include "legal/_contact_line.html" %} adresine yazabilirsin.</li>
+  </ul>
+
+  <h2>3. İçerik kuralları</h2>
+  <p>Açtığın anketlerden, seçeneklerden, yorumlardan ve profil yazından sen sorumlusun. Şunları paylaşamazsın:</p>
+  <ul>
+    <li>Hukuka aykırı içerik ve suç işlemeye teşvik,</li>
+    <li>Hakaret, taciz, tehdit, nefret söylemi veya ayrımcılık,</li>
+    <li>Başkalarının kişisel bilgileri (adres, telefon, kimlik bilgisi, özel fotoğraf vb.),</li>
+    <li>Müstehcen veya aşırı şiddet içeren içerik,</li>
+    <li>Spam, reklam, dolandırıcılık ve zararlı bağlantılar,</li>
+    <li>Başkalarının telif veya marka haklarını ihlal eden içerik.</li>
+  </ul>
+  <p>Oy sistemini aldatmaya çalışmak da yasaktır: çok sayıda hesap açmak, otomatik araç kullanmak ya da hız sınırlarını aşmaya çalışmak gibi.</p>
+
+  <h2>4. Bildirim ve kaldırma</h2>
+  <p>Kararsızım, 5651 sayılı Kanun kapsamında <em>yer sağlayıcı</em>dır. Kullanıcıların paylaştığı içeriği yayımlanmadan önce kontrol etmez. Kurallara aykırı bir anket veya yorum görürsen yanındaki <strong>Bildir</strong> butonunu kullanabilir ya da {% include "legal/_contact_line.html" %} adresine yazabilirsin. Bildirilen içeriği inceler, hukuka veya bu koşullara aykırıysa kaldırırız. Kuralları ağır ya da tekrar tekrar ihlal eden hesapları uyarmadan kapatabiliriz.</p>
+
+  <h2>5. İçeriğin kullanımı</h2>
+  <p>Paylaştığın içeriğin hakları sende kalır. Paylaşarak, bu içeriği sitede göstermemiz ve gerektiğinde silmemiz için bize ücretsiz bir izin vermiş olursun. Anket sonuçları ve yorumlar, sitenin kurallarına göre diğer kullanıcılara görünür.</p>
+
+  <h2>6. Sorumluluğun sınırı</h2>
+  <p>Anketler kullanıcıların görüşlerini yansıtır. Sonuçlar bilimsel değildir ve tavsiye niteliği taşımaz. Kanunun izin verdiği ölçüde, sitenin kullanılmasından veya kullanılamamasından doğan dolaylı zararlardan, veri kayıplarından ve kullanıcı içeriğinden sorumlu değiliz.</p>
+
+  <h2>7. Değişiklikler ve uygulanacak hukuk</h2>
+  <p>Bu koşulları güncelleyebiliriz. Güncel sürüm her zaman bu sayfadadır. Değişiklikten sonra siteyi kullanmaya devam etmen, yeni koşulları kabul ettiğin anlamına gelir. Bu koşullara Türkiye Cumhuriyeti hukuku uygulanır.</p>
+
+  <p class="legal-foot">İlgili sayfalar: <a href="{% url 'privacy' %}">Gizlilik ve KVKK</a> · <a href="{% url 'contact' %}">İletişim</a></p>
+</article>
+{% endblock %}

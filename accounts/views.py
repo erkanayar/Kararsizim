@@ -170,6 +170,25 @@ class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView)
     template_name = "accounts/password_reset_complete.html"
 
 
+USERNAME_SCOPE = "username"
+
+
+class _UsernameCooldown(Exception):
+    pass
+
+
+def _username_wait(user):
+    """Seconds until this account may change its username again (0 = now)."""
+    return throttle.seconds_until_free(
+        USERNAME_SCOPE, str(user.pk), settings.USERNAME_CHANGE_COOLDOWN_SECONDS
+    )
+
+
+def _username_wait_message(seconds):
+    return (f"Kullanıcı adını 12 saatte bir değiştirebilirsin. "
+            f"Tekrar değiştirmek için {throttle.wait_text(seconds)} beklemelisin.")
+
+
 @login_required
 def account_settings(request):
     """Change username or password; each form posts its own `action`."""
@@ -179,13 +198,26 @@ def account_settings(request):
     username_form = UsernameChangeForm(user, request.POST if action == "username" else None)
     password_form = PasswordChangeForm(user, request.POST if action == "password" else None)
 
+    username_wait = _username_wait(user)
+    status = 200
     if action == "username" and username_form.is_valid():
         new = username_form.cleaned_data["username"]
         try:
             # Two people can race for the same name; the DB constraint decides.
+            # Locking the user row makes a double submit wait for the first
+            # one, which then counts towards the cooldown.
             with transaction.atomic():
+                User.objects.select_for_update().filter(pk=user.pk).first()
+                username_wait = _username_wait(user)
+                if username_wait:
+                    raise _UsernameCooldown
                 user.username = new
                 user.save(update_fields=["username"])
+                throttle.record(USERNAME_SCOPE, str(user.pk))
+        except _UsernameCooldown:
+            user.refresh_from_db()
+            status = 429
+            username_form.add_error(None, _username_wait_message(username_wait))
         except IntegrityError:
             user.refresh_from_db()
             username_form.add_error("username", "Bu kullanıcı adı az önce alındı. Başka bir tane dene.")
@@ -212,7 +244,8 @@ def account_settings(request):
     return render(request, "accounts/settings.html", {
         "username_form": username_form,
         "password_form": password_form,
-    })
+        "username_wait": throttle.wait_text(username_wait) if username_wait else "",
+    }, status=status)
 
 
 @require_POST

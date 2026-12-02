@@ -9,6 +9,7 @@ own between guesses. The count is forgotten after FAILURE_WINDOW without a
 new failure.
 """
 import ipaddress
+import math
 from datetime import timedelta
 
 from django.conf import settings
@@ -105,6 +106,29 @@ def record(scope, key):
     RateEvent.objects.create(scope=scope, key=key, created_at=now)
     # Every window is at most an hour; a day of history is plenty.
     RateEvent.objects.filter(scope=scope, created_at__lt=now - RETENTION).delete()
+
+
+def seconds_until_free(scope, key, window):
+    """Seconds until `key`'s latest `scope` event is older than `window` seconds (0 if it is)."""
+    from .models import RateEvent
+
+    if key is None:
+        return 0
+    latest = (RateEvent.objects.filter(scope=scope, key=key)
+              .order_by("-created_at").values_list("created_at", flat=True).first())
+    if latest is None:
+        return 0
+    left = (latest + timedelta(seconds=window) - timezone.now()).total_seconds()
+    return max(0, math.ceil(left))
+
+
+def wait_text(seconds):
+    """'11 saat 5 dakika', '3 saat', '20 dakika' (minutes rounded up)."""
+    minutes = max(1, math.ceil(seconds / 60))
+    hours, minutes = divmod(minutes, 60)
+    if not hours:
+        return f"{minutes} dakika"
+    return f"{hours} saat {minutes} dakika" if minutes else f"{hours} saat"
 
 
 def minutes_text(seconds):

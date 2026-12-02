@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}İletişim{% endblock %}
+{% block content %}
+<article class="legal panel">
+  <h1>İletişim</h1>
+  <p>Kararsızım, <strong>{{ owner_name }}</strong> tarafından işletilen kişisel bir projedir.</p>
+  <p class="legal-contact">E-posta: {% include "legal/_contact_line.html" %}</p>
+
+  <h2>Hangi konularda yazabilirsin</h2>
+  <ul>
+    <li><strong>İçerik şikayeti:</strong> Hukuka veya <a href="{% url 'terms' %}">kullanım koşullarına</a> aykırı bir anket ya da yorum gördüysen, sitedeki <strong>Bildir</strong> butonunu kullan veya bize yaz. Lütfen içeriğin linkini ve sebebini ekle.</li>
+    <li><strong>KVKK başvurusu ve hesap silme:</strong> <a href="{% url 'privacy' %}#haklar">Haklarınla</a> ilgili taleplerini, hesabına kayıtlı e-posta adresinden kullanıcı adını belirterek gönder. En geç 30 gün içinde yanıtlarız.</li>
+    <li><strong>Hata bildirimi ve öneriler:</strong> Bir şey çalışmıyorsa ya da bir fikrin varsa memnuniyetle dinleriz.</li>
+  </ul>
+  <p class="muted">Lütfen e-postana parolanı hiçbir zaman yazma. Senden parolanı asla istemeyiz.</p>
+</article>
+{% endblock %}

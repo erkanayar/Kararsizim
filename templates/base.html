@@ -4,9 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>{% block title %}Kararsızım{% endblock %} · Kararsızım</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   {% block meta %}{% endblock %}
   {% include "partials/_icons.html" %}
   {% include "partials/_theme_init.html" %}
@@ -67,6 +64,19 @@
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+
+  {% with page=request.resolver_match.url_name %}
+  <footer class="site-footer">
+    <nav aria-label="Yasal bilgiler">
+      <a href="{% url 'privacy' %}"{% if page == 'privacy' %} aria-current="page"{% endif %}>Gizlilik Politikası</a>
+      <a href="{% url 'privacy' %}#kvkk">KVKK Aydınlatma Metni</a>
+      <a href="{% url 'terms' %}"{% if page == 'terms' %} aria-current="page"{% endif %}>Kullanım Koşulları</a>
+      <a href="{% url 'privacy' %}#cerezler">Çerez Politikası</a>
+      <a href="{% url 'contact' %}"{% if page == 'contact' %} aria-current="page"{% endif %}>İletişim</a>
+    </nav>
+    <p>© {% now "Y" %} Kararsızım</p>
+  </footer>
+  {% endwith %}
 
   <script src="{% asset 'js/theme.js' %}" defer></script>
   {% if user.is_authenticated %}<script src="{% asset 'js/user-menu.js' %}" defer></script>{% endif %}

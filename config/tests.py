@@ -5,6 +5,7 @@ from unittest import mock
 from django.conf import settings
 from django.template import Context, Template
 from django.test import SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
 
 from . import assets
 
@@ -116,3 +117,86 @@ class VercelConfigTests(SimpleTestCase):
         # The Supabase project is in ap-northeast-1 (Tokyo); in the default US
         # region every query crossed the Pacific. Hobby allows one region.
         self.assertEqual(self.load()["regions"], ["hnd1"])
+
+
+class LegalPageTests(TestCase):
+    """Privacy / KVKK notice, terms, contact page and the footer that links them."""
+
+    PAGES = {"privacy": "/gizlilik/", "terms": "/kullanim-kosullari/", "contact": "/iletisim/"}
+
+    def test_urls(self):
+        for name, path in self.PAGES.items():
+            self.assertEqual(reverse(name), path)
+
+    @override_settings(SITE_OWNER_NAME="Deneme Sahip", CONTACT_EMAIL="iletisim@example.test")
+    def test_pages_open_for_guests_and_show_owner_and_contact(self):
+        for path in self.PAGES.values():
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, 200, path)
+            self.assertContains(resp, "Deneme Sahip")
+            self.assertContains(resp, 'href="mailto:iletisim@example.test"')
+
+    def test_privacy_page_has_kvkk_rights_and_cookie_sections(self):
+        resp = self.client.get("/gizlilik/")
+        for anchor in ('id="kvkk"', 'id="haklar"', 'id="cerezler"'):
+            self.assertContains(resp, anchor)
+        for cookie in ("sessionid", "csrftoken", "messages", "voter", "voted_as"):
+            self.assertContains(resp, f"<code>{cookie}</code>")
+        self.assertContains(resp, "6698")
+
+    def test_cookie_table_matches_cookies_the_site_sets(self):
+        from polls.views import ACCOUNT_COOKIE, VOTER_COOKIE
+        resp = self.client.get("/gizlilik/")
+        self.assertContains(resp, f"<code>{VOTER_COOKIE}</code>")
+        self.assertContains(resp, f"<code>{ACCOUNT_COOKIE}</code>")
+        self.assertContains(resp, f"<code>{settings.SESSION_COOKIE_NAME}</code>")
+        self.assertContains(resp, f"<code>{settings.CSRF_COOKIE_NAME}</code>")
+
+    @override_settings(CONTACT_EMAIL="")
+    def test_missing_contact_address_shows_note_not_empty_link(self):
+        resp = self.client.get("/iletisim/")
+        self.assertContains(resp, "iletişim adresi henüz ayarlanmadı")
+        self.assertNotContains(resp, 'href="mailto:')
+
+    def test_footer_links_on_ordinary_and_error_pages(self):
+        for path, status in (("/", 200), ("/giris/", 200), ("/yok-boyle-sayfa/", 404)):
+            resp = self.client.get(path)
+            self.assertEqual(resp.status_code, status)
+            html = resp.content.decode()
+            footer = html[html.index('<footer class="site-footer">'):]
+            for label in ("Gizlilik Politikası", "KVKK Aydınlatma Metni", "Kullanım Koşulları",
+                          "Çerez Politikası", "İletişim"):
+                self.assertIn(label, footer, path)
+            self.assertIn('href="/gizlilik/#cerezler"', footer)
+
+    def test_footer_marks_current_page(self):
+        resp = self.client.get("/kullanim-kosullari/")
+        self.assertContains(resp, 'href="/kullanim-kosullari/" aria-current="page"')
+
+    def test_register_page_points_to_terms_and_privacy(self):
+        html = self.client.get(reverse("register")).content.decode()
+        form = html[html.index("<form"):html.index("</form>")]
+        self.assertIn('href="/kullanim-kosullari/"', form)
+        self.assertIn('href="/gizlilik/"', form)
+
+    def test_no_third_party_assets(self):
+        # The privacy page promises that pages load nothing from other sites
+        # (the font is self-hosted); keep it true.
+        for path in ("/", "/gizlilik/", "/giris/"):
+            html = self.client.get(path).content.decode()
+            self.assertNotIn("googleapis", html)
+            self.assertNotIn("gstatic", html)
+            for url in re.findall(r'(?:src|href)="(https?://[^"]+)"', html):
+                self.fail(f"{path} loads {url}")
+        css = (settings.BASE_DIR / "static/css/main.css").read_text(encoding="utf-8")
+        self.assertNotIn("@import", css)
+        self.assertNotRegex(css, r"url\(\s*[\"']?https?:")
+        for name in ("inter-latin.woff2", "inter-latin-ext.woff2", "Inter-OFL.txt"):
+            self.assertTrue((settings.BASE_DIR / "static/fonts" / name).exists(), name)
+
+    def test_pages_never_show_visitor_email(self):
+        from django.contrib.auth import get_user_model
+        user = get_user_model().objects.create_user("gizli", "gizli@example.com", "Guclu-Parola-91")
+        self.client.force_login(user)
+        for path in self.PAGES.values():
+            self.assertNotContains(self.client.get(path), "gizli@example.com")

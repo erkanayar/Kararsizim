@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block title %}Gizlilik Politikası ve KVKK Aydınlatma Metni{% endblock %}
+{% block content %}
+<article class="legal panel">
+  <h1>Gizlilik Politikası ve KVKK Aydınlatma Metni</h1>
+  <p class="muted legal-updated">Son güncelleme: {{ updated }}</p>
+
+  <nav class="legal-toc" aria-label="Bu sayfada">
+    <a href="#kvkk">Aydınlatma metni</a> · <a href="#haklar">Hakların</a> · <a href="#cerezler">Çerez politikası</a>
+  </nav>
+
+  <p>Kararsızım, kullanıcıların kısa anketler açıp oy verdiği ücretsiz bir sitedir. Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun (KVKK) 10. maddesi uyarınca hangi kişisel verilerini neden işlediğimizi, kimlerle paylaştığımızı ve haklarını açıklar.</p>
+
+  <h2 id="kvkk">1. Veri sorumlusu</h2>
+  <p>Veri sorumlusu <strong>{{ owner_name }}</strong>'dır. Bize {% include "legal/_contact_line.html" %} adresinden ulaşabilirsin.</p>
+
+  <h2>2. İşlediğimiz veriler</h2>
+  <ul>
+    <li><strong>Hesap bilgileri:</strong> e-posta adresin, kullanıcı adın, parolan (yalnızca geri çevrilemez biçimde, şifrelenmiş olarak saklanır), isteğe bağlı profil yazın, seçtiğin avatar ve e-posta adresinin doğrulanıp doğrulanmadığı.</li>
+    <li><strong>Paylaştığın içerik:</strong> açtığın anketler, verdiğin oylar, yazdığın yorumlar, yaptığın içerik bildirimleri ve sana gelen yorum bildirimleri.</li>
+    <li><strong>Misafir oyları:</strong> giriş yapmadan oy verirsen, aynı ankete iki kez oy verilmesin diye tarayıcına rastgele bir kimlik içeren bir çerez koyarız. Bu kimlik seni kişi olarak tanımlamaz.</li>
+    <li><strong>Teknik veriler:</strong> IP adresin. Yalnızca güvenlik için kullanılır: hatalı giriş denemelerini, aşırı oy, kayıt ve şifre sıfırlama isteklerini sınırlamak için. Ayrıca barındırma sağlayıcımız her istekte standart sunucu kayıtları tutar.</li>
+  </ul>
+
+  <h2>3. Amaçlar ve hukuki sebepler</h2>
+  <ul>
+    <li>Hesabını açmak, giriş yapmanı sağlamak, anket, oy, yorum ve bildirim özelliklerini sunmak, sana şifre sıfırlama, e-posta doğrulama ve güvenlik bildirimi göndermek: <em>bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması</em> (KVKK m.5/2-c).</li>
+    <li>Hesapları ve siteyi kötüye kullanıma karşı korumak (giriş kilidi, hız sınırları, içerik bildirimlerinin incelenmesi): <em>meşru menfaat</em> (KVKK m.5/2-f).</li>
+    <li>Hukuka aykırı içerikle ilgili yasal yükümlülüklerimizi (5651 sayılı Kanun) yerine getirmek: <em>hukuki yükümlülük</em> (KVKK m.5/2-ç).</li>
+  </ul>
+  <p>Verilerini reklam, profilleme veya pazarlama amacıyla kullanmayız ve satmayız. Sana pazarlama e-postası göndermeyiz.</p>
+
+  <h2>4. Kimler neyi görür</h2>
+  <ul>
+    <li><strong>Herkese açık:</strong> kullanıcı adın, avatarın, profil yazın ve açtığın anketler.</li>
+    <li><strong>Yorumlar:</strong> o ankette oy kullananlara, anketin sahibine ve kapanmış anketlerde herkese görünür.</li>
+    <li><strong>Oyların:</strong> kimin hangi seçeneğe oy verdiği hiçbir yerde gösterilmez. Yalnızca toplam sonuçlar görünür.</li>
+    <li><strong>E-posta adresin:</strong> sitenin hiçbir sayfasında gösterilmez.</li>
+  </ul>
+
+  <h2>5. Aktarım ve yurt dışı</h2>
+  <p>Site, hizmeti sunabilmek için aşağıdaki servis sağlayıcıları kullanır. Verilerin bu sağlayıcıların yurt dışındaki sunucularında işlenir (KVKK m.9):</p>
+  <ul>
+    <li><strong>Vercel Inc.</strong> (ABD): sitenin barındırılması ve sunucu kayıtları. Sunucular Japonya (Tokyo) bölgesindedir.</li>
+    <li><strong>Supabase Inc.</strong> (ABD): veritabanı. Veriler Japonya (Tokyo) bölgesinde saklanır.</li>
+    <li><strong>Google LLC</strong> (ABD): şifre sıfırlama ve doğrulama e-postalarının Gmail üzerinden gönderilmesi.</li>
+  </ul>
+  <p>Bunların dışında verilerini kimseyle paylaşmayız. Yalnızca yetkili bir mahkeme veya kamu kurumu kanuna dayanarak isterse paylaşırız.</p>
+
+  <h2>6. Saklama süreleri</h2>
+  <ul>
+    <li>Hesap bilgilerin ve içeriğin, hesabın silinene kadar saklanır. Bir anketi veya yorumu sildiğinde hemen kalıcı olarak silinir.</li>
+    <li>Güvenlik amacıyla tutulan IP kayıtları en fazla 1 gün saklanır ve sonra otomatik olarak silinir.</li>
+    <li>Barındırma sağlayıcısının sunucu kayıtları, sağlayıcının kendi süreleri boyunca (genelde birkaç gün) tutulur.</li>
+  </ul>
+
+  <h2 id="haklar">7. Hakların</h2>
+  <p>KVKK m.11 uyarınca şu haklara sahipsin:</p>
+  <ul>
+    <li>Kişisel verilerinin işlenip işlenmediğini öğrenmek ve işlenmişse bilgi istemek,</li>
+    <li>İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenmek,</li>
+    <li>Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilmek,</li>
+    <li>Eksik veya yanlış işlenmişse düzeltilmesini istemek,</li>
+    <li>Silinmesini veya yok edilmesini istemek (hesabının silinmesi dahil),</li>
+    <li>Düzeltme ve silme işlemlerinin, verilerin aktarıldığı üçüncü kişilere bildirilmesini istemek,</li>
+    <li>Otomatik sistemlerle analiz edilmesi sonucu aleyhine bir sonuç çıkmasına itiraz etmek,</li>
+    <li>Kanuna aykırı işleme nedeniyle zarara uğrarsan zararın giderilmesini talep etmek.</li>
+  </ul>
+  <p>Başvurularını, hesabına kayıtlı e-posta adresinden {% include "legal/_contact_line.html" %} adresine gönderebilirsin. Kullanıcı adını ve talebini yazman yeterli. Başvurunu en geç 30 gün içinde ücretsiz olarak sonuçlandırırız. Kullanıcı adını ve parolanı <a href="{% url 'account_settings' %}">Ayarlar</a> sayfasından, profil yazını ve avatarını profilinden kendin de değiştirebilirsin.</p>
+
+  <h2 id="cerezler">8. Çerez politikası</h2>
+  <p>Site yalnızca çalışması için <strong>zorunlu</strong> çerezleri kullanır. Reklam, analiz veya takip çerezi kullanmaz. Başka sitelerden yazı tipi, betik veya çerez yüklemez. Bu yüzden ayrıca çerez onayı istemeyiz.</p>
+  <div class="legal-table-wrap">
+    <table class="legal-table">
+      <thead><tr><th scope="col">Ad</th><th scope="col">Ne için</th><th scope="col">Süre</th></tr></thead>
+      <tbody>
+        <tr><td><code>sessionid</code></td><td>Giriş yaptığında oturumunu açık tutar.</td><td>2 hafta veya çıkış yapana kadar</td></tr>
+        <tr><td><code>csrftoken</code></td><td>Formların başka sitelerden kötüye kullanılmasını engeller.</td><td>1 yıl</td></tr>
+        <tr><td><code>messages</code></td><td>"Oyun kaydedildi" gibi tek seferlik bilgi mesajlarını bir sonraki sayfaya taşır.</td><td>Mesaj gösterilince silinir</td></tr>
+        <tr><td><code>voter</code></td><td>Misafir olarak verdiğin oyları hatırlar, aynı ankete ikinci kez oy verilmesini engeller.</td><td>1 yıl</td></tr>
+        <tr><td><code>voted_as</code></td><td>Bu tarayıcıda en son hangi hesapla oy verildiğini hatırlar. Çıkış yapıp misafir olarak ikinci kez oy verilmesini engeller.</td><td>1 yıl</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Ayrıca seçtiğin açık veya koyu tema, tarayıcının yerel depolamasında (<code>theme</code>) tutulur ve sunucuya gönderilmez. Çerezleri tarayıcı ayarlarından silebilirsin. Ancak o zaman oturumun kapanır ve misafir oyların hatırlanmaz.</p>
+
+  <h2>9. Değişiklikler</h2>
+  <p>Bu metni zaman zaman güncelleyebiliriz. Güncel sürüm her zaman bu sayfadadır, üstteki tarih son değişikliği gösterir.</p>
+
+  <p class="legal-foot">İlgili sayfalar: <a href="{% url 'terms' %}">Kullanım Koşulları</a> · <a href="{% url 'contact' %}">İletişim</a></p>
+</article>
+{% endblock %}

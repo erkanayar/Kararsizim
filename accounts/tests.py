@@ -12,7 +12,8 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .forms import RegisterForm
-from .models import LoginAttempt
+from . import throttle
+from .models import LoginAttempt, RateEvent
 
 User = get_user_model()
 
@@ -381,6 +382,71 @@ class SettingsTests(TestCase):
         with mock.patch.object(User, "save", side_effect=IntegrityError):
             resp = self.change_username("ayse.yeni")
         self.assertContains(resp, "az önce alındı")
+
+    # 12-hour username cooldown
+
+    def age_username_change(self, hours):
+        RateEvent.objects.filter(scope="username").update(
+            created_at=timezone.now() - timedelta(hours=hours))
+
+    def test_second_username_change_within_12_hours_refused(self):
+        self.assertRedirects(self.change_username("ayse.yeni"), self.url)
+        resp = self.change_username("ayse.ucuncu")
+        self.assertEqual(resp.status_code, 429)
+        self.assertContains(resp, "12 saatte bir", status_code=429)
+        self.assertContains(resp, "12 saat", status_code=429)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ayse.yeni")
+        self.assertEqual(self.client.get("/@ayse.ucuncu/").status_code, 404)
+
+    def test_settings_page_shows_remaining_wait(self):
+        self.change_username("ayse.yeni")
+        self.age_username_change(hours=10.5)
+        resp = self.client.get(self.url)
+        self.assertContains(resp, "1 saat 30 dakika kaldı")
+
+    def test_username_change_allowed_again_after_12_hours(self):
+        self.change_username("ayse.yeni")
+        self.age_username_change(hours=12)
+        self.assertRedirects(self.change_username("ayse.ucuncu"), self.url)
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.username, "ayse.ucuncu")
+        # ...and that change starts a fresh 12-hour wait.
+        self.assertContains(self.client.get(self.url), "12 saat kaldı")
+
+    def test_case_only_change_also_counts(self):
+        self.change_username("Ayse_K")
+        self.assertEqual(self.change_username("ayse.yeni").status_code, 429)
+
+    def test_refused_change_does_not_count(self):
+        User.objects.create_user("mehmet", "mehmet@example.com", "Guclu-Parola-91")
+        self.change_username("mehmet")           # taken
+        self.change_username("a b")              # invalid
+        with mock.patch.object(User, "save", side_effect=IntegrityError):
+            self.change_username("ayse.yeni")    # lost a race
+        self.assertFalse(RateEvent.objects.filter(scope="username").exists())
+        self.assertRedirects(self.change_username("ayse.yeni"), self.url)
+
+    def test_cooldown_is_per_account(self):
+        self.change_username("ayse.yeni")
+        User.objects.create_user("mehmet", "mehmet@example.com", "Guclu-Parola-91")
+        self.client.login(username="mehmet@example.com", password="Guclu-Parola-91")
+        self.assertRedirects(self.change_username("mehmet.yeni"), self.url)
+
+    def test_password_change_not_blocked_by_username_cooldown(self):
+        self.change_username("ayse.yeni")
+        self.assertRedirects(self.change_password(), self.url)
+
+    def test_wait_text(self):
+        self.assertEqual(throttle.wait_text(30), "1 dakika")
+        self.assertEqual(throttle.wait_text(20 * 60), "20 dakika")
+        self.assertEqual(throttle.wait_text(3 * 3600), "3 saat")
+        self.assertEqual(throttle.wait_text(11 * 3600 + 4 * 60 + 1), "11 saat 5 dakika")
+        self.assertEqual(throttle.wait_text(12 * 3600), "12 saat")
+
+    def test_cooldown_fits_rate_event_retention(self):
+        self.assertLessEqual(settings.USERNAME_CHANGE_COOLDOWN_SECONDS,
+                             throttle.RETENTION.total_seconds())
 
     def test_change_password_keeps_this_session_and_notifies(self):
         other = self.client_class()

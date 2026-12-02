@@ -6,6 +6,8 @@ from django.http import JsonResponse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
 
+from django.shortcuts import render
+
 from polls.models import Poll
 
 logger = logging.getLogger(__name__)
@@ -34,3 +36,19 @@ def health(request):
         logger.exception("Health check could not reach the database")
         return JsonResponse({"ok": False}, status=503)
     return JsonResponse({"ok": True})
+
+
+LEGAL_PAGES = {
+    "privacy": "legal/privacy.html",
+    "terms": "legal/terms.html",
+    "contact": "legal/contact.html",
+}
+
+
+def legal_page(request, page):
+    """Privacy / KVKK notice, terms of use and contact page (static texts)."""
+    return render(request, LEGAL_PAGES[page], {
+        "owner_name": settings.SITE_OWNER_NAME,
+        "contact_email": settings.CONTACT_EMAIL,
+        "updated": settings.LEGAL_UPDATED,
+    })

@@ -1,5 +1,6 @@
 """Django settings for Kararsizim."""
 import os
+from email.utils import parseaddr
 import sys
 from pathlib import Path
 
@@ -120,6 +121,17 @@ else:
 # locally with DEBUG). In production without SMTP the pages return 404, so
 # reset links never end up in server logs via the console backend.
 PASSWORD_RESET_ENABLED = bool(EMAIL_HOST) or DEBUG
+
+# Legal pages (/gizlilik/, /kullanim-kosullari/, /iletisim/): the data
+# controller named in the KVKK notice and the public contact address
+# (user's decision: the Gmail account that sends the site's mail).
+SITE_OWNER_NAME = os.environ.get("SITE_OWNER_NAME", "Erkan Ayar")
+CONTACT_EMAIL = (
+    os.environ.get("CONTACT_EMAIL")
+    or (parseaddr(DEFAULT_FROM_EMAIL)[1] if EMAIL_HOST else "")
+)
+# Shown as "Son güncelleme" on the legal pages; change it with the texts.
+LEGAL_UPDATED = "2 Aralık 2026"
 # New accounts must click a mailed link before opening polls or writing
 # comments (user's decision); only required where that mail can be delivered.
 EMAIL_VERIFICATION_ENABLED = PASSWORD_RESET_ENABLED
@@ -156,6 +168,10 @@ VERIFY_MAIL_RATE_LIMIT = (3, 60 * 60)
 # nobody can flood an inbox or use up the SMTP account's daily sending quota.
 RESET_IP_RATE_LIMIT = (5, 60 * 60)
 RESET_MAIL_RATE_LIMIT = (3, 60 * 60)
+# One username change per account per 12 hours (user's decision), so names
+# can't be swapped around quickly to impersonate someone. Counted in RateEvent,
+# whose rows live a day (accounts.throttle.RETENTION), so keep this <= 24 h.
+USERNAME_CHANGE_COOLDOWN_SECONDS = 12 * 60 * 60
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "feed"

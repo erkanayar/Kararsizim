@@ -1,0 +1,12 @@
+{% autoescape off %}Merhaba @{{ username }},
+
+Kararsızım hesabın {{ deleted_at|date:"d.m.Y H:i" }} itibarıyla, kendi isteğinle ayarlar sayfasından silindi.
+
+Hesabınla birlikte anketlerin, oyların, yorumların, bildirimlerin ve profil bilgilerin de kalıcı olarak silindi. Bu işlem geri alınamaz.
+
+Bu sen değilsen, e-posta hesabının ve kullandığın diğer hesapların parolalarını hemen değiştir: hesabını silen kişi parolanı biliyordu.
+
+Bu e-posta adresiyle istediğin zaman yeniden kayıt olabilirsin.
+
+Kararsızım
+{% endautoescape %}

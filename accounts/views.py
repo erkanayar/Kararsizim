@@ -5,6 +5,7 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
 from django.core import signing
+from django.core.exceptions import PermissionDenied
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
@@ -20,8 +21,9 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from . import throttle
-from .forms import (AvatarForm, BioForm, LoginForm, RegisterForm, ResetRequestForm,
-                    UsernameChangeForm)
+from .forms import (AccountDeleteForm, AvatarForm, BioForm, LoginForm, RegisterForm,
+                    ResetRequestForm, UsernameChangeForm)
+from .models import RateEvent
 
 logger = logging.getLogger(__name__)
 User = get_user_model()
@@ -171,6 +173,8 @@ class ResetCompleteView(ResetEnabledMixin, auth_views.PasswordResetCompleteView)
 
 
 USERNAME_SCOPE = "username"
+# RateEvent scopes keyed by a user id; their rows go with the account.
+USER_KEYED_SCOPES = (USERNAME_SCOPE, "verify-mail")
 
 
 class _UsernameCooldown(Exception):
@@ -187,6 +191,55 @@ def _username_wait(user):
 def _username_wait_message(seconds):
     return (f"Kullanıcı adını 12 saatte bir değiştirebilirsin. "
             f"Tekrar değiştirmek için {throttle.wait_text(seconds)} beklemelisin.")
+
+
+def _delete_account(request, form):
+    """Delete request.user and everything tied to it, then log out.
+
+    Returns the redirect on success, None when the form shows errors instead.
+    Every model pointing at the user (polls with their choices, votes and
+    comments, the user's votes, comments, reports and notifications) is
+    removed by ON DELETE CASCADE in the same transaction.
+    """
+    user = request.user
+    if user.is_staff or user.is_superuser:
+        # Admin accounts are removed in the admin, never by a stray form post.
+        raise PermissionDenied
+    # Guessing the password here counts towards the login lockout too.
+    if throttle.is_locked(request):
+        form.is_valid()  # bind, then replace any errors
+        form.errors.clear()
+        form.add_error(None, throttle.locked_message())
+        return None
+    if not form.is_valid():
+        if form.has_error("password", "password_incorrect"):
+            throttle.record_failure(request)
+        return None
+
+    email, username, pk = user.email, user.username, user.pk
+    with transaction.atomic():
+        RateEvent.objects.filter(key=str(pk), scope__in=USER_KEYED_SCOPES).delete()
+        user.delete()
+    logout(request)
+    notify_account_deleted(email, username)
+    messages.success(request, "Hesabın ve sana ait tüm içerik silindi. Görüşmek üzere!")
+    response = redirect("feed")
+    # The browser no longer belongs to an account (see polls.views.remember_account).
+    from polls.views import ACCOUNT_COOKIE  # polls.views imports accounts, so import lazily
+
+    response.delete_cookie(ACCOUNT_COOKIE)
+    return response
+
+
+def notify_account_deleted(email, username):
+    """Tell the former owner their account is gone; a failure is only logged."""
+    context = {"username": username, "deleted_at": timezone.localtime()}
+    subject = render_to_string("accounts/emails/account_deleted_subject.txt", context)
+    body = render_to_string("accounts/emails/account_deleted.txt", context)
+    try:
+        send_mail(" ".join(subject.split()), body, None, [email])
+    except Exception:
+        logger.exception("Account-deleted notification could not be sent")
 
 
 @login_required
@@ -225,6 +278,14 @@ def account_settings(request):
             messages.success(request, f"Kullanıcı adın artık @{new}.")
             return redirect("account_settings")
 
+    delete_form = AccountDeleteForm(user, request.POST if action == "delete" else None)
+    if action == "delete":
+        response = _delete_account(request, delete_form)
+        if response:
+            return response
+        if delete_form.errors:
+            status = 400
+
     if action == "password":
         # Guessing the current password counts towards the login lockout.
         if throttle.is_locked(request):
@@ -244,6 +305,8 @@ def account_settings(request):
     return render(request, "accounts/settings.html", {
         "username_form": username_form,
         "password_form": password_form,
+        "delete_form": delete_form,
+        "can_delete_account": not (user.is_staff or user.is_superuser),
         "username_wait": throttle.wait_text(username_wait) if username_wait else "",
     }, status=status)
 

@@ -31,4 +31,33 @@
     <button type="submit" class="btn">Parolayı değiştir</button>
   </form>
 </section>
+
+<section class="panel settings-panel danger-zone" id="hesabi-sil" aria-labelledby="delete-heading">
+  <h2 id="delete-heading">Hesabı sil</h2>
+  {% if can_delete_account %}
+    <p class="muted">Hesabın kalıcı olarak silinir. Açtığın anketler (aldıkları oy ve yorumlarla birlikte), verdiğin oylar, yazdığın yorumlar, bildirimlerin, profil yazın ve avatarın da silinir. <strong>Bu işlem geri alınamaz.</strong></p>
+    {% with f=delete_form %}
+    <form method="post" action="{% url 'account_settings' %}#hesabi-sil" novalidate
+          data-confirm="Hesabın ve sana ait her şey kalıcı olarak silinecek. Bu işlem geri alınamaz."
+          data-confirm-title="Hesabını silmek istediğine emin misin?" data-confirm-ok="Hesabımı sil" data-confirm-tone="danger">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="delete">
+      {% if f.non_field_errors %}<ul class="errors">{% for e in f.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      <div class="field">
+        <label for="{{ f.password.id_for_label }}">{{ f.password.label }}</label>
+        {{ f.password }}
+        {% if f.password.errors %}<ul class="errors">{% for e in f.password.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <div class="field">
+        <label class="check-field">{{ f.confirm }} <span>{{ f.confirm.label }}</span></label>
+        {% if f.confirm.errors %}<ul class="errors">{% for e in f.confirm.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+      </div>
+      <button type="submit" class="btn btn-danger">Hesabımı kalıcı olarak sil</button>
+    </form>
+    {% endwith %}
+  {% else %}
+    <p class="muted">Yönetici hesapları buradan silinemez. Gerekirse yönetim panelinden silinmelidir.</p>
+  {% endif %}
+</section>
 {% endblock %}
+{% block scripts %}<script src="{% asset 'js/confirm-dialog.js' %}" defer></script>{% endblock %}

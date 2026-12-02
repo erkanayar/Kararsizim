@@ -652,3 +652,9 @@ small { display: block; }
 .site-footer a:hover, .site-footer a[aria-current="page"] { color: var(--link); text-decoration: underline; }
 .site-footer p { margin: 0; }
 .legal-consent { margin: 1rem 0 0; font-size: .85rem; text-align: center; }
+
+/* settings: delete account */
+.danger-zone { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
+.danger-zone h2 { color: var(--danger); }
+.check-field { display: flex; align-items: flex-start; gap: .55rem; font-weight: 500; cursor: pointer; }
+.check-field input { width: auto; margin-top: .25rem; flex: none; accent-color: var(--danger); }

@@ -137,6 +137,29 @@ class UsernameChangeForm(forms.Form):
         return username
 
 
+class AccountDeleteForm(forms.Form):
+    """Delete one's own account: the current password plus an explicit tick."""
+
+    password = forms.CharField(
+        label="Parolan", strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "current-password"}),
+    )
+    confirm = forms.BooleanField(
+        label="Hesabımın ve tüm içeriğimin kalıcı olarak silineceğini anlıyorum.",
+        error_messages={"required": "Devam etmek için bu kutuyu işaretle."},
+    )
+
+    def __init__(self, user, *args, **kwargs):
+        self.user = user
+        super().__init__(*args, **kwargs)
+
+    def clean_password(self):
+        password = self.cleaned_data["password"]
+        if not self.user.check_password(password):
+            raise forms.ValidationError("Parola yanlış.", code="password_incorrect")
+        return password
+
+
 class AvatarForm(forms.Form):
     # "" = the coloured initial. Anything not in the list is rejected here.
     avatar = forms.ChoiceField(

@@ -156,6 +156,11 @@ a.nav-user:hover { text-decoration: underline; }
 .btn-soft:hover { background: var(--text); border-color: var(--text); color: var(--bg); }
 .btn-small { padding: .3rem .9rem; font-size: .875rem; }
 .btn-block { display: block; width: 100%; margin-top: 1rem; }
+/* e.g. "Kayıt ol" until the terms are ticked (static/js/terms-gate.js) */
+.btn:disabled, .btn:disabled:hover {
+  opacity: .5; cursor: not-allowed;
+  background: var(--primary); border-color: var(--primary);
+}
 
 /* messages */
 .messages { list-style: none; margin: 0 0 1rem; padding: 0; }

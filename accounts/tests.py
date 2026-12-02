@@ -31,18 +31,20 @@ class RegisterTests(TestCase):
         data = {k: v for k, v in VALID.items() if k != "terms"}
         resp = self.client.post(reverse("register"), data)
         self.assertEqual(resp.status_code, 200)
-        self.assertContains(resp, "Kayıt olmak için 15 yaşını doldurmuş olmalı ve "
-                                  "Kullanım Koşulları&#x27;nı kabul etmelisin.")
+        self.assertContains(resp, "Kayıt olmak için Kullanım Koşulları&#x27;nı kabul etmelisin.")
         self.assertFalse(User.objects.exists())
         resp = self.client.post(reverse("register"), {**data, "terms": ""})
         self.assertFalse(User.objects.exists())
 
-    def test_box_declares_age_too(self):
-        # 5651 ek md. 4/7: no accounts for under-15s. The one box carries the
-        # age declaration (user's decision) and the terms say 15+ as well.
-        html = self.client.get(reverse("register")).content.decode()
-        self.assertIn("15 yaşını doldurdum, <a", html)
+    def test_terms_carry_the_age_limit_and_the_button_waits_for_the_tick(self):
+        # 5651 ek md. 4/7: the 15+ rule lives in the terms the box accepts
+        # (user's decision: not repeated in the label).
         self.assertContains(self.client.get(reverse("terms")), "15 yaşını doldurmuş olmalısın")
+        html = self.client.get(reverse("register")).content.decode()
+        self.assertIn("js/terms-gate.js", html)
+        # Rendered enabled: without JS the form still works (the server checks).
+        button = re.search(r'<button type="submit"[^>]*>Kayıt ol</button>', html).group(0)
+        self.assertNotIn("disabled", button)
 
     def test_terms_checkbox_unticked_with_link_and_kvkk_only_linked(self):
         html = self.client.get(reverse("register")).content.decode()

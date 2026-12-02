@@ -1,3 +1,4 @@
+import hashlib
 import logging
 
 from django.conf import settings
@@ -36,6 +37,15 @@ def register(request):
         form.errors.clear()
         form.add_error(None, "Bu bağlantıdan çok fazla hesap açıldı. Lütfen daha sonra tekrar dene.")
         return render(request, "accounts/register.html", {"form": form}, status=429)
+    if request.method == "POST" and throttle.over_limit(
+            "signup-check", ip_key, settings.SIGNUP_CHECK_RATE_LIMIT):
+        # Too many "address already has an account" answers: stop telling.
+        form.is_valid()
+        form.errors.clear()
+        form.add_error(None, "Bu bağlantıdan çok fazla deneme yapıldı. Lütfen daha sonra tekrar dene.")
+        return render(request, "accounts/register.html", {"form": form}, status=429)
+    if request.method == "POST" and not form.is_valid() and form.has_error("email", "taken"):
+        throttle.record("signup-check", ip_key)
     if request.method == "POST" and form.is_valid():
         try:
             # The form checks uniqueness, but two sign-ups can race past that
@@ -67,7 +77,10 @@ class GuestLoginView(LoginView):
 
     def form_valid(self, form):
         messages.success(self.request, "Giriş yaptın. 👋")
-        return super().form_valid(form)
+        # Covers votes this account made elsewhere (or before the cookie existed).
+        from polls.views import remember_account
+
+        return remember_account(super().form_valid(form), form.get_user())
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
@@ -95,6 +108,25 @@ class ResetRequestView(ResetEnabledMixin, auth_views.PasswordResetView):
     @property
     def extra_email_context(self):
         return {"minutes": settings.PASSWORD_RESET_TIMEOUT // 60}
+
+    def form_valid(self, form):
+        # Without limits anyone could flood an inbox with reset mails and use up
+        # the SMTP account's daily quota (then verification mails stop too).
+        ip_key = throttle.client_key(self.request)
+        if throttle.over_limit("reset-ip", ip_key, settings.RESET_IP_RATE_LIMIT):
+            form.add_error(None, "Bu bağlantıdan çok fazla sıfırlama isteği geldi. "
+                                 "Lütfen daha sonra tekrar dene.")
+            return self.render_to_response(self.get_context_data(form=form), status=429)
+        throttle.record("reset-ip", ip_key)
+        # Per address (hashed: the key column is 64 chars and holds no e-mail).
+        # Over the limit the usual "sent" page appears, so nothing reveals
+        # whether the address has an account; just no further mail goes out.
+        email = form.cleaned_data["email"].strip().lower()
+        mail_key = hashlib.sha256(email.encode()).hexdigest()
+        if throttle.over_limit("reset-mail", mail_key, settings.RESET_MAIL_RATE_LIMIT):
+            return redirect(self.get_success_url())
+        throttle.record("reset-mail", mail_key)
+        return super().form_valid(form)
 
 
 class ResetSentView(ResetEnabledMixin, auth_views.PasswordResetDoneView):

@@ -40,6 +40,29 @@ class RegisterTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(User.objects.count(), 1)
 
+    @override_settings(SIGNUP_CHECK_RATE_LIMIT=(3, 3600))
+    def test_taken_email_answers_are_limited_per_ip(self):
+        User.objects.create_user("baska", "ayse@example.com", "Guclu-Parola-91")
+        for _ in range(3):
+            resp = self.client.post(reverse("register"), VALID)
+            self.assertContains(resp, "zaten bir hesap var")
+        resp = self.client.post(reverse("register"), VALID)
+        self.assertEqual(resp.status_code, 429)
+        self.assertNotContains(resp, "zaten bir hesap var", status_code=429)
+        # Even a free address is refused from this IP for now...
+        resp = self.client.post(reverse("register"), {**VALID, "email": "yeni@example.com"})
+        self.assertEqual(resp.status_code, 429)
+        # ...but another client is not affected.
+        resp = self.client.post(reverse("register"), {**VALID, "email": "yeni@example.com"},
+                                REMOTE_ADDR="10.9.8.7")
+        self.assertRedirects(resp, reverse("feed"))
+
+    @override_settings(SIGNUP_CHECK_RATE_LIMIT=(3, 3600))
+    def test_other_form_errors_are_not_counted(self):
+        for _ in range(5):
+            self.client.post(reverse("register"), {**VALID, "password2": "farkli"})
+        self.assertRedirects(self.client.post(reverse("register"), VALID), reverse("feed"))
+
     def test_duplicate_username_rejected_case_insensitive(self):
         User.objects.create_user("Ayse_K", "x@example.com", "Guclu-Parola-91")
         resp = self.client.post(reverse("register"), VALID)
@@ -172,6 +195,38 @@ class PasswordResetTests(TestCase):
         with mock.patch.object(PasswordResetTokenGenerator, "_now", return_value=later):
             resp = self.client.get(link, follow=True)
         self.assertContains(resp, "Link geçersiz")
+
+    @override_settings(RESET_MAIL_RATE_LIMIT=(3, 3600), RESET_IP_RATE_LIMIT=(50, 3600))
+    def test_mails_per_address_are_limited_without_revealing_it(self):
+        for _ in range(3):
+            self.request_link()
+        resp = self.request_link("AYSE@example.com")  # same address, other casing
+        self.assertRedirects(resp, reverse("password_reset_done"))  # looks the same
+        self.assertEqual(len(mail.outbox), 3)  # but no fourth mail
+        # Other addresses are not affected.
+        User.objects.create_user("can_x", "can@example.com", "Guclu-Parola-91")
+        self.request_link("can@example.com")
+        self.assertEqual(len(mail.outbox), 4)
+
+    @override_settings(RESET_IP_RATE_LIMIT=(5, 3600), RESET_MAIL_RATE_LIMIT=(50, 3600))
+    def test_requests_per_ip_are_limited(self):
+        for i in range(5):
+            self.request_link(f"yok{i}@example.com")
+        resp = self.request_link()
+        self.assertEqual(resp.status_code, 429)
+        self.assertContains(resp, "çok fazla sıfırlama isteği", status_code=429)
+        self.assertEqual(len(mail.outbox), 0)
+        # Another client is not blocked.
+        resp = self.client.post(reverse("password_reset"), {"email": "ayse@example.com"},
+                                REMOTE_ADDR="10.9.8.7")
+        self.assertRedirects(resp, reverse("password_reset_done"))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_invalid_form_is_not_counted(self):
+        for _ in range(10):
+            self.client.post(reverse("password_reset"), {"email": "not-an-address"})
+        self.request_link()
+        self.assertEqual(len(mail.outbox), 1)
 
     @override_settings(PASSWORD_RESET_ENABLED=False)
     def test_disabled_without_mail_server(self):

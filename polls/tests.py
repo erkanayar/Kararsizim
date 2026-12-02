@@ -647,6 +647,52 @@ class GuestVoteTests(TestCase):
         resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
         self.assertEqual(resp.json()["total_votes"], 2)
 
+    def test_logging_out_does_not_allow_a_second_vote(self):
+        user = make_user("oyuncu")
+        self.client.force_login(user)
+        resp = self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.assertIn("voted_as", resp.cookies)
+        self.assertTrue(resp.cookies["voted_as"]["httponly"])
+        self.client.post(reverse("logout"))  # a real logout keeps the browser's cookies
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 409)
+        self.assertEqual(Vote.objects.count(), 1)
+        # The page shows results, but never which option the account chose.
+        page = self.client.get(self.detail)
+        self.assertContains(page, "result-pct")
+        self.assertNotContains(page, 'class="vote-form"')
+        self.assertNotContains(page, "is-chosen")
+        # Other polls stay open to this guest.
+        other = make_poll(self.author, question="Başka bir anket?")
+        resp = self.client.post(reverse("vote", args=[other.pk]),
+                                {"choice": other.choices.first().pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+
+    def test_login_remembers_the_account_for_earlier_votes(self):
+        user = make_user("oyuncu")
+        Vote.objects.create(user=user, poll=self.poll, choice=self.a)  # voted elsewhere
+        resp = self.client.post(reverse("login"), {"username": user.email, "password": PASSWORD})
+        self.assertIn("voted_as", resp.cookies)
+        self.client.post(reverse("logout"))
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 409)
+
+    def test_another_account_in_the_same_browser_can_vote(self):
+        self.client.force_login(make_user("oyuncu"))
+        self.client.post(self.url, {"choice": self.a.pk}, **self.json)
+        self.client.post(reverse("logout"))
+        self.client.force_login(make_user("ikinci"))
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(Vote.objects.count(), 2)
+
+    def test_forged_account_cookie_is_ignored(self):
+        user = make_user("oyuncu")
+        Vote.objects.create(user=user, poll=self.poll, choice=self.a)
+        self.client.cookies["voted_as"] = f"{user.pk}:forged"
+        resp = self.client.post(self.url, {"choice": self.b.pk}, **self.json)
+        self.assertEqual(resp.status_code, 200)
+
     def test_guest_still_cannot_create_polls(self):
         resp = self.client.get(reverse("poll_create"))
         self.assertEqual(resp.status_code, 302)

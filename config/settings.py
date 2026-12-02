@@ -146,8 +146,15 @@ POLL_COOLDOWN_SECONDS = 5 * 60
 # per account. See accounts/throttle.py.
 VOTE_RATE_LIMIT = (30, 10 * 60)
 SIGNUP_RATE_LIMIT = (3, 60 * 60)
+# Sign-up attempts answered with "this e-mail already has an account", per IP,
+# so the form can't be used to test address lists for accounts.
+SIGNUP_CHECK_RATE_LIMIT = (10, 60 * 60)
 COMMENT_RATE_LIMIT = (3, 60)
 VERIFY_MAIL_RATE_LIMIT = (3, 60 * 60)
+# Password-reset requests: per client IP, and per target address (hashed), so
+# nobody can flood an inbox or use up the SMTP account's daily sending quota.
+RESET_IP_RATE_LIMIT = (5, 60 * 60)
+RESET_MAIL_RATE_LIMIT = (3, 60 * 60)
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "feed"

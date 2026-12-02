@@ -72,7 +72,8 @@ class RegisterForm(forms.Form):
     def clean_email(self):
         email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
-            raise forms.ValidationError("Bu e-posta ile zaten bir hesap var.")
+            # code="taken": the view counts these per IP (no unlimited address probing).
+            raise forms.ValidationError("Bu e-posta ile zaten bir hesap var.", code="taken")
         return email
 
     def clean(self):

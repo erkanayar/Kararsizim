@@ -51,6 +51,34 @@ def _voter_token(request):
     )
 
 
+# The account last used in this browser (signed cookie, set at login and on
+# each logged-in vote). After logging out, its votes still count as this
+# browser's, so logging out does not open a second, guest vote on a poll.
+ACCOUNT_COOKIE = "voted_as"
+ACCOUNT_SALT = "polls.voted-as"
+
+
+def remember_account(response, user):
+    response.set_signed_cookie(
+        ACCOUNT_COOKIE, str(user.pk), salt=ACCOUNT_SALT, max_age=VOTER_COOKIE_MAX_AGE,
+        httponly=True, samesite="Lax", secure=not settings.DEBUG,
+    )
+    return response
+
+
+def _logged_out_account_id(request):
+    """For a logged-out visitor: the account last used in this browser, or None.
+
+    A logged-in visitor votes with their own account, so it is ignored then.
+    """
+    if request.user.is_authenticated:
+        return None
+    value = request.get_signed_cookie(
+        ACCOUNT_COOKIE, default=None, salt=ACCOUNT_SALT, max_age=VOTER_COOKIE_MAX_AGE
+    )
+    return int(value) if value and value.isdigit() else None
+
+
 def _own_votes_q(request):
     """Q matching every vote this visitor cast (as user and/or as guest), or None."""
     q = Q()
@@ -59,6 +87,9 @@ def _own_votes_q(request):
     token = _voter_token(request)
     if token:
         q |= Q(voter_token=token)
+    account_id = _logged_out_account_id(request)
+    if account_id:
+        q |= Q(user_id=account_id)
     return q or None
 
 
@@ -124,9 +155,17 @@ def _prepare(polls, request):
     user_votes = {}
     own_votes = _own_votes_q(request)
     if own_votes is not None and polls:
-        user_votes = dict(
-            Vote.objects.filter(own_votes, poll__in=polls).values_list("poll_id", "choice_id")
-        )
+        # A vote made by the account last used in this browser (now logged
+        # out) counts as voted, but which option it chose stays private: the
+        # next person at a shared computer must not see it.
+        hidden_account = _logged_out_account_id(request)
+        rows = Vote.objects.filter(own_votes, poll__in=polls).values_list(
+            "poll_id", "choice_id", "user_id")
+        for poll_id, choice_id, voter_id in rows:
+            if hidden_account and voter_id == hidden_account:
+                user_votes.setdefault(poll_id, None)
+            else:
+                user_votes[poll_id] = choice_id
     for poll in polls:
         choices = list(poll.choices.all())
         total = sum(c.vote_count for c in choices)
@@ -456,6 +495,10 @@ def vote(request, pk):
             return fail("Bu ankete zaten oy verdin.", 409)
         voter = {"user": request.user}
     else:
+        # Logged out after voting with an account in this browser: no second vote.
+        account_id = _logged_out_account_id(request)
+        if account_id and Vote.objects.filter(poll=poll, user_id=account_id).exists():
+            return fail("Bu ankete bu tarayıcıdan zaten oy verildi.", 409)
         if not token:
             token = new_guest_token = uuid.uuid4().hex
         voter = {"voter_token": token}
@@ -474,6 +517,8 @@ def vote(request, pk):
         response = redirect(detail_url)
     if new_guest_token:
         _remember_guest(response, new_guest_token)
+    if request.user.is_authenticated:
+        remember_account(response, request.user)
     return response
 
 

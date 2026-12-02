@@ -3,6 +3,8 @@ import re
 from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
+from django.urls import reverse
+from django.utils.html import format_html
 
 from . import throttle
 from .models import AVATARS, BIO_MAX_LENGTH, validate_username
@@ -59,6 +61,19 @@ class RegisterForm(forms.Form):
         f"Profil sayfanda adının altında herkese görünür. En fazla {BIO_MAX_LENGTH} karakter. "
         "Zorunlu değil: boş bırakıp sonra profilinden de ekleyebilirsin.",
     )
+
+    # Clickwrap acceptance of the terms (user's decision). The KVKK notice is
+    # information, not something to "accept", so it is only linked below the form.
+    terms = forms.BooleanField(
+        error_messages={"required": "Kayıt olmak için Kullanım Koşulları'nı kabul etmelisin."},
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["terms"].label = format_html(
+            "<a href=\"{}\" target=\"_blank\" rel=\"noopener\">Kullanım Koşulları</a>'nı okudum ve kabul ediyorum.",
+            reverse("terms"),
+        )
 
     def clean_bio(self):
         return clean_bio_text(self.cleaned_data["bio"])

@@ -22,10 +22,31 @@ VALID = {
     "email": "ayse@example.com",
     "password1": "Guclu-Parola-91",
     "password2": "Guclu-Parola-91",
+    "terms": "on",
 }
 
 
 class RegisterTests(TestCase):
+    def test_terms_must_be_ticked(self):
+        data = {k: v for k, v in VALID.items() if k != "terms"}
+        resp = self.client.post(reverse("register"), data)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Kayıt olmak için Kullanım Koşulları&#x27;nı kabul etmelisin.")
+        self.assertFalse(User.objects.exists())
+        resp = self.client.post(reverse("register"), {**data, "terms": ""})
+        self.assertFalse(User.objects.exists())
+
+    def test_terms_checkbox_unticked_with_link_and_kvkk_only_linked(self):
+        html = self.client.get(reverse("register")).content.decode()
+        box = re.search(r'<input type="checkbox" name="terms"[^>]*>', html).group(0)
+        self.assertIn("required", box)
+        self.assertNotIn("checked", box)
+        self.assertIn('href="/kullanim-kosullari/" target="_blank" rel="noopener">Kullanım Koşulları</a>', html)
+        # The KVKK notice is information, never something to tick (KVKK guidance).
+        self.assertEqual(html.count('type="checkbox"'), 1)
+        self.assertIn('href="/gizlilik/">Gizlilik ve KVKK Aydınlatma Metni</a>', html)
+        self.assertNotIn("kabul etmiş olursun", html)
+
     def test_register_logs_in_and_redirects_to_feed(self):
         resp = self.client.post(reverse("register"), VALID)
         self.assertRedirects(resp, reverse("feed"))

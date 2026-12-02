@@ -658,4 +658,5 @@ small { display: block; }
 .danger-zone { border-color: color-mix(in srgb, var(--danger) 45%, var(--border)); }
 .danger-zone h2 { color: var(--danger); }
 .check-field { display: flex; align-items: flex-start; gap: .55rem; font-weight: 500; cursor: pointer; }
-.check-field input { width: auto; margin-top: .25rem; flex: none; accent-color: var(--danger); }
+.check-field input { width: auto; margin-top: .25rem; flex: none; accent-color: var(--primary); }
+.danger-zone .check-field input { accent-color: var(--danger); }

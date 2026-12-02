@@ -134,6 +134,10 @@ TRUST_X_FORWARDED_FOR = any(
     os.environ.get(name) for name in ("VERCEL", "VERCEL_ENV", "VERCEL_REGION")
 )
 
+# Optional: when set (also in Vercel), the daily /saglik/ cron call must carry
+# it as "Authorization: Bearer <secret>", which Vercel adds by itself.
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
+
 # A user may open a new poll only this long after their previous one (5 minutes).
 POLL_COOLDOWN_SECONDS = 5 * 60
 

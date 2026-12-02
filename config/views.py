@@ -1,0 +1,36 @@
+import hmac
+import logging
+
+from django.conf import settings
+from django.http import JsonResponse
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_GET
+
+from polls.models import Poll
+
+logger = logging.getLogger(__name__)
+
+
+@never_cache
+@require_GET
+def health(request):
+    """Daily keep-alive, called by the Vercel cron job in vercel.json.
+
+    The free Supabase plan pauses a project after a week without database
+    requests, which would take the site down; one tiny query a day prevents
+    that. It returns nothing about the data.
+
+    If CRON_SECRET is set (Vercel then sends it as a bearer token), only
+    callers that know it are served.
+    """
+    secret = settings.CRON_SECRET
+    if secret:
+        sent = request.headers.get("Authorization", "")
+        if not hmac.compare_digest(sent, f"Bearer {secret}"):
+            return JsonResponse({"ok": False}, status=401)
+    try:
+        Poll.objects.exists()
+    except Exception:
+        logger.exception("Health check could not reach the database")
+        return JsonResponse({"ok": False}, status=503)
+    return JsonResponse({"ok": True})

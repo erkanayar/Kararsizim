@@ -9,6 +9,33 @@ from django.test import SimpleTestCase, TestCase, override_settings
 from . import assets
 
 
+class HealthTests(TestCase):
+    url = "/saglik/"
+
+    def test_queries_the_database_and_says_ok(self):
+        with self.assertNumQueries(1):
+            resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.json(), {"ok": True})
+        self.assertIn("no-cache", resp["Cache-Control"])
+
+    def test_get_only(self):
+        self.assertEqual(self.client.post(self.url).status_code, 405)
+
+    def test_database_failure_is_503(self):
+        with mock.patch("config.views.Poll.objects.exists", side_effect=RuntimeError("down")):
+            with self.assertLogs("config.views", "ERROR"):
+                resp = self.client.get(self.url)
+        self.assertEqual(resp.status_code, 503)
+
+    @override_settings(CRON_SECRET="gizli-deger")
+    def test_secret_required_when_configured(self):
+        self.assertEqual(self.client.get(self.url).status_code, 401)
+        self.assertEqual(self.client.get(self.url, HTTP_AUTHORIZATION="Bearer yanlis").status_code, 401)
+        ok = self.client.get(self.url, HTTP_AUTHORIZATION="Bearer gizli-deger")
+        self.assertEqual(ok.status_code, 200)
+
+
 class SiteIconTests(TestCase):
     def test_icon_files_exist(self):
         from django.contrib.staticfiles import finders
@@ -71,7 +98,19 @@ class VercelConfigTests(SimpleTestCase):
             return json.load(f)
 
     def test_is_valid_json_with_only_known_keys(self):
-        self.assertLessEqual(set(self.load()), {"$schema", "regions"})
+        self.assertLessEqual(set(self.load()), {"$schema", "regions", "crons"})
+
+    def test_daily_keep_alive_cron_points_at_the_health_url(self):
+        # Hobby allows cron jobs at most once a day; the free Supabase plan
+        # pauses after a week without database requests.
+        from django.urls import resolve
+        crons = self.load()["crons"]
+        self.assertEqual(len(crons), 1)
+        self.assertEqual(crons[0]["path"], "/saglik/")
+        self.assertEqual(resolve(crons[0]["path"]).url_name, "health")
+        minute, hour, day, month, weekday = crons[0]["schedule"].split()
+        self.assertTrue(minute.isdigit() and hour.isdigit())
+        self.assertEqual((day, month, weekday), ("*", "*", "*"))
 
     def test_functions_run_in_tokyo_next_to_the_database(self):
         # The Supabase project is in ap-northeast-1 (Tokyo); in the default US

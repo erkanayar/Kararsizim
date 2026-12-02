@@ -35,8 +35,11 @@ class AvatarTests(TestCase):
             self.assertContains(resp, f'value="{key}"')
             self.assertContains(resp, label)
         self.assertContains(resp, 'name="avatar" value="" checked')
-        self.assertContains(resp, '<p class="avatar-group-title">İnsanlar</p>')
-        self.assertContains(resp, '<p class="avatar-group-title">Hayvanlar</p>')
+        # Category tabs; with no avatar yet the first one ("İnsanlar") is open.
+        self.assertContains(resp, 'name="avatar_tab" value="1" checked>İnsanlar')
+        self.assertContains(resp, 'name="avatar_tab" value="2">Hayvanlar')
+        self.assertContains(resp, 'data-group="1" role="group" aria-label="İnsanlar"')
+        self.assertContains(resp, 'data-group="2" role="group" aria-label="Hayvanlar"')
         # "Vazgeç" is a reset button: it restores the saved pick even without JS.
         self.assertContains(resp, '<button type="reset" class="btn btn-small btn-soft">Vazgeç</button>')
 
@@ -57,10 +60,12 @@ class AvatarTests(TestCase):
         self.assertEqual(len(HUMAN_AVATARS), 8)
         self.assertEqual(len(ANIMAL_AVATARS), 8)
         self.assertEqual(len(set(dict(AVATARS))), 16)  # no duplicate keys
-        for key in ("basortulu", "kedi"):
-            self.choose(key)
+        for key, tab in (("basortulu", "1"), ("kedi", "2")):
+            self.choose(key, avatar_tab="2")  # the tab field is ignored by the server
             self.user.refresh_from_db()
             self.assertEqual(self.user.avatar_path, f"img/avatars/{key}.svg")
+            # The picker reopens on the category of the saved avatar.
+            self.assertContains(self.client.get(self.profile), f'name="avatar_tab" value="{tab}" checked>')
 
     def test_choose_and_reset(self):
         resp = self.choose("tilki")

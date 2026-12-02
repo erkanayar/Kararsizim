@@ -239,6 +239,10 @@ def user_polls(request, username):
         # The owner edits the profile text in place (posts to accounts.bio_update).
         context["bio_form"] = BioForm(initial={"bio": author.bio})
         context["avatar_groups"] = AVATAR_GROUPS  # the avatar picker (posts to accounts.avatar_update)
+        # Open the category tab that holds the current avatar (first tab otherwise).
+        context["avatar_tab"] = next(
+            (i for i, (_, choices) in enumerate(AVATAR_GROUPS, start=1)
+             if author.avatar in dict(choices)), 1)
     return render(request, "polls/user.html", context)
 
 

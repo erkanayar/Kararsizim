@@ -19,9 +19,15 @@
             <span class="avatar avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
             <span class="avatar-name">Baş harfim</span>
           </label>
+          {# Category tabs: plain radios + CSS :has(), so they work without JS. #}
+          {# The server ignores avatar_tab; it only remembers which tab is open. #}
+          <div class="avatar-tabs" role="radiogroup" aria-label="Avatar kategorisi">
+            {% for group_label, choices in avatar_groups %}
+              <label class="avatar-tab"><input type="radio" name="avatar_tab" value="{{ forloop.counter }}"{% if forloop.counter == avatar_tab %} checked{% endif %}>{{ group_label }}</label>
+            {% endfor %}
+          </div>
           {% for group_label, choices in avatar_groups %}
-            <p class="avatar-group-title">{{ group_label }}</p>
-            <div class="avatar-grid">
+            <div class="avatar-grid avatar-group" data-group="{{ forloop.counter }}" role="group" aria-label="{{ group_label }}">
               {% for key, label in choices %}
                 <label class="avatar-option">
                   <input type="radio" name="avatar" value="{{ key }}"{% if user.avatar == key %} checked{% endif %}>

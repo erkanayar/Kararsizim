@@ -468,7 +468,17 @@ small { display: block; }
 .avatar-edit .avatar-option { padding: .45rem .2rem; }
 .avatar-edit .avatar-option .avatar { width: 3rem; height: 3rem; }
 .avatar-edit .avatar-name { font-size: .72rem; text-align: center; line-height: 1.2; }
-.avatar-group-title { margin: .8rem 0 .4rem; font-size: .8rem; font-weight: 700; color: var(--text-muted); }
+/* category tabs (segmented pill, like the feed tabs); only the chosen group shows */
+.avatar-tabs { display: flex; gap: .25rem; margin: .7rem 0 .6rem; padding: .25rem; background: var(--surface-2); border-radius: 999px; }
+.avatar-tab {
+  position: relative; flex: 1; display: block; margin: 0; padding: .35rem .5rem; border-radius: 999px; text-align: center;
+  font-size: .85rem; font-weight: 600; color: var(--text-muted); cursor: pointer;
+}
+.avatar-tab input { position: absolute; opacity: 0; pointer-events: none; }
+.avatar-tab:has(input:checked) { background: var(--tab-active); color: var(--text); box-shadow: var(--tab-active-shadow); }
+.avatar-tab:has(input:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.avatar-picker:has(input[name="avatar_tab"][value="1"]:checked) .avatar-group:not([data-group="1"]),
+.avatar-picker:has(input[name="avatar_tab"][value="2"]:checked) .avatar-group:not([data-group="2"]) { display: none; }
 /* "Baş harfim" sits on its own row above the groups */
 .avatar-option.is-initial { flex-direction: row; justify-content: flex-start; gap: .6rem; padding: .45rem .6rem; }
 .avatar-option.is-initial .avatar { width: 2rem; height: 2rem; font-size: .85rem; }

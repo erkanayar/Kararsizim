@@ -13,8 +13,9 @@ User = get_user_model()
 PASSWORD = "Guclu-Parola-91"
 
 
-def make_user(name, email=None):
-    return User.objects.create_user(name, email or f"{name}@example.com", PASSWORD)
+def make_user(name, email=None, verified=True):
+    return User.objects.create_user(name, email or f"{name}@example.com", PASSWORD,
+                                    email_verified=verified)
 
 
 def make_poll(author, question="Sinema mı restoran mı?", texts=("Sinema", "Restoran")):

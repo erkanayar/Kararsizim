@@ -4,7 +4,9 @@ from django import forms
 from django.db import transaction
 from django.utils import timezone
 
-from .models import MAX_CHOICES, MIN_CHOICES, Choice, Poll
+from accounts.forms import normalise_text
+
+from .models import COMMENT_MAX_LENGTH, MAX_CHOICES, MIN_CHOICES, Choice, Poll
 
 # key -> (label, how long the poll stays open)
 DURATIONS = {
@@ -73,3 +75,26 @@ class PollForm(forms.Form):
             for i, text in enumerate(self.cleaned_choices)
         )
         return poll
+
+
+class CommentForm(forms.Form):
+    # No max_length on the field: line breaks arrive as CR+LF, so the limit is
+    # checked after normalising them (same as the profile text).
+    text = forms.CharField(
+        label="Yorumun", strip=False,
+        widget=forms.Textarea(attrs={
+            "rows": 3, "maxlength": COMMENT_MAX_LENGTH, "data-counter": COMMENT_MAX_LENGTH,
+            "placeholder": "Ne düşünüyorsun?",
+        }),
+        error_messages={"required": "Yorum boş olamaz."},
+    )
+
+    def clean_text(self):
+        text = normalise_text(self.cleaned_data["text"])
+        if not text:
+            raise forms.ValidationError("Yorum boş olamaz.")
+        if len(text) > COMMENT_MAX_LENGTH:
+            raise forms.ValidationError(
+                f"Yorum en fazla {COMMENT_MAX_LENGTH} karakter olabilir (şu an {len(text)})."
+            )
+        return text

@@ -2,7 +2,9 @@ import logging
 
 from django.conf import settings
 from django.contrib import messages
-from django.contrib.auth import login, logout, update_session_auth_hash
+from django.contrib.auth import get_user_model, login, logout, update_session_auth_hash
+from django.core import signing
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth import views as auth_views
@@ -20,12 +22,19 @@ from . import throttle
 from .forms import BioForm, LoginForm, RegisterForm, ResetRequestForm, UsernameChangeForm
 
 logger = logging.getLogger(__name__)
+User = get_user_model()
 
 
 def register(request):
     if request.user.is_authenticated:
         return redirect("feed")
     form = RegisterForm(request.POST or None)
+    ip_key = throttle.client_key(request)
+    if request.method == "POST" and throttle.over_limit("signup", ip_key, settings.SIGNUP_RATE_LIMIT):
+        form.is_valid()  # bind, then show only the limit message
+        form.errors.clear()
+        form.add_error(None, "Bu bağlantıdan çok fazla hesap açıldı. Lütfen daha sonra tekrar dene.")
+        return render(request, "accounts/register.html", {"form": form}, status=429)
     if request.method == "POST" and form.is_valid():
         try:
             # The form checks uniqueness, but two sign-ups can race past that
@@ -35,8 +44,17 @@ def register(request):
         except IntegrityError:
             form.add_error(None, "Bu e-posta veya kullanıcı adı az önce alındı. Başka bir tane dene.")
         else:
+            throttle.record("signup", ip_key)
             login(request, user, backend="accounts.backends.EmailBackend")
-            messages.success(request, f"Hoş geldin @{user.username}! 🎉")
+            if user.needs_email_verification:
+                send_verification_email(request, user)
+                messages.success(
+                    request,
+                    f"Hoş geldin @{user.username}! 🎉 E-posta adresine bir doğrulama linki "
+                    "gönderdik. Anket açmak ve yorum yazmak için o linke tıkla.",
+                )
+            else:
+                messages.success(request, f"Hoş geldin @{user.username}! 🎉")
             return redirect("feed")
     return render(request, "accounts/register.html", {"form": form})
 
@@ -180,6 +198,71 @@ def bio_update(request):
     else:
         messages.error(request, " ".join(form.errors["bio"]))
     return redirect("user_polls", username=request.user.username)
+
+
+VERIFY_SALT = "accounts.email-verify"
+
+
+def make_verification_token(user):
+    # Bound to the address, so a link only ever verifies the address it was sent to.
+    return signing.dumps({"u": user.pk, "e": user.email}, salt=VERIFY_SALT)
+
+
+def send_verification_email(request, user):
+    """Mail the verification link. A delivery failure is logged, never raised."""
+    link = request.build_absolute_uri(
+        reverse("verify_email", args=[make_verification_token(user)])
+    )
+    context = {"user": user, "link": link,
+               "days": settings.EMAIL_VERIFICATION_MAX_AGE // (24 * 60 * 60)}
+    subject = render_to_string("accounts/emails/verify_email_subject.txt", context)
+    body = render_to_string("accounts/emails/verify_email.txt", context)
+    try:
+        send_mail(" ".join(subject.split()), body, None, [user.email])
+    except Exception:
+        logger.exception("Verification mail could not be sent")
+        return False
+    return True
+
+
+def verify_email(request, token):
+    """Open the mailed link: marks the address as verified (repeat clicks are harmless)."""
+    try:
+        data = signing.loads(token, salt=VERIFY_SALT, max_age=settings.EMAIL_VERIFICATION_MAX_AGE)
+    except signing.SignatureExpired:
+        return render(request, "accounts/verify_failed.html", {"expired": True}, status=400)
+    except signing.BadSignature:
+        return render(request, "accounts/verify_failed.html", {"expired": False}, status=400)
+    user = User.objects.filter(pk=data.get("u"), email__iexact=data.get("e", ""), is_active=True).first()
+    if user is None:
+        return render(request, "accounts/verify_failed.html", {"expired": False}, status=400)
+    if not user.email_verified:
+        user.email_verified = True
+        user.save(update_fields=["email_verified"])
+    messages.success(request, "E-posta adresin doğrulandı. ✅ Artık anket açıp yorum yazabilirsin.")
+    return redirect("feed")
+
+
+@require_POST
+@login_required
+def resend_verification(request):
+    user = request.user
+    back = request.POST.get("next", "")
+    if not url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()},
+                                           require_https=request.is_secure()):
+        back = reverse("feed")
+    if not user.needs_email_verification:
+        messages.info(request, "E-posta adresin zaten doğrulanmış.")
+    elif throttle.over_limit("verify-mail", str(user.pk), settings.VERIFY_MAIL_RATE_LIMIT):
+        messages.error(request, "Çok fazla doğrulama maili istedin. Lütfen daha sonra tekrar dene.")
+    else:
+        throttle.record("verify-mail", str(user.pk))
+        if send_verification_email(request, user):
+            # Never show the address itself (e-mail privacy rule).
+            messages.success(request, "Doğrulama linkini e-posta adresine tekrar gönderdik.")
+        else:
+            messages.error(request, "Mail şu an gönderilemedi. Lütfen biraz sonra tekrar dene.")
+    return redirect(back)
 
 
 @require_POST

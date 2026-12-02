@@ -58,7 +58,12 @@
 
   <footer class="poll-foot">
     <span class="votes-count"><span class="total-votes">{{ poll.total_votes }}</span> kişi oy verdi</span>
+    {% if compact and poll.comment_count %}<span class="comment-count" title="Yorum sayısı">💬 {{ poll.comment_count }}</span>{% endif %}
     <button type="button" class="share-btn" data-share-path="{% url 'poll_detail' poll.pk %}" hidden>🔗 Linki kopyala</button>
+    {% if not compact and poll.can_report %}
+      {% url 'report_poll' poll.pk as report_url %}
+      {% include "polls/_report_form.html" with action=report_url what="anketi" %}
+    {% endif %}
     {% if poll.is_owner %}
       <div class="owner-actions">
         {% if not compact and not poll.closed %}

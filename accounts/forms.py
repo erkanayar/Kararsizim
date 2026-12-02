@@ -22,11 +22,20 @@ def bio_field(label, help_text):
     )
 
 
-def clean_bio_text(value):
-    """Normalise line breaks, trim, collapse blank lines; enforce the length."""
+def normalise_text(value):
+    """Normalise line breaks, trim line ends, collapse blank lines.
+
+    Shared by the profile text and comments. Browsers send CR+LF, so length
+    limits are checked on the result, not by the field's max_length.
+    """
     text = value.replace("\r\n", "\n").replace("\r", "\n")
     text = "\n".join(line.rstrip() for line in text.split("\n"))
-    text = re.sub(r"\n{3,}", "\n\n", text).strip()  # at most one empty line in a row
+    return re.sub(r"\n{3,}", "\n\n", text).strip()  # at most one empty line in a row
+
+
+def clean_bio_text(value):
+    """Normalise the profile text and enforce its length."""
+    text = normalise_text(value)
     if len(text) > BIO_MAX_LENGTH:
         raise forms.ValidationError(
             f"Profil yazısı en fazla {BIO_MAX_LENGTH} karakter olabilir (şu an {len(text)})."

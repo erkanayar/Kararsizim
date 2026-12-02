@@ -1,0 +1,12 @@
+{% autoescape off %}Merhaba @{{ user.username }},
+
+Kararsızım'a hoş geldin! E-posta adresini doğrulamak için şu linke tıkla:
+
+{{ link }}
+
+Link {{ days }} gün geçerli. Doğruladıktan sonra anket açabilir ve yorum yazabilirsin.
+
+Bu hesabı sen açmadıysan bu maili yok sayabilirsin.
+
+Kararsızım
+{% endautoescape %}

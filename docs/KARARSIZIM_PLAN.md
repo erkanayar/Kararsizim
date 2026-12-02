@@ -171,6 +171,11 @@ kararsizim/
 | `/ayarlar/` | `account_settings` | Giriş gerekli | *(Faz 4)* Kullanıcı adı ve parola değiştirme |
 | `/profil-yazisi/` | `bio_update` | Giriş gerekli, POST | *(Faz 4)* Profil sayfasındaki yerinde düzenleme formunun kaydı |
 | `/sifremi-unuttum/` | `password_reset` | Herkes | *(Faz 4)* E-posta ile sıfırlama linki ister; ardından `/sifremi-unuttum/gonderildi/`, `/sifre-sifirla/<uid>/<token>/`, `/sifre-sifirla/tamam/` |
+| `/eposta-dogrula/<token>/` | `verify_email` | Herkes | *(Faz 4)* Kayıtta mailde gelen doğrulama linki |
+| `/eposta-dogrula/tekrar/` | `resend_verification` | Giriş gerekli, POST | *(Faz 4)* Doğrulama linkini tekrar gönder |
+| `/anket/<id>/yorum/` | `comment_create` | Giriş + doğrulanmış e-posta + oy (veya anket sahibi), POST | *(Faz 4)* Yorum yaz |
+| `/yorum/<id>/sil/` | `comment_delete` | Yorumu yazan veya anket sahibi, POST | *(Faz 4)* Yorumu sil |
+| `/anket/<id>/bildir/`, `/yorum/<id>/bildir/` | `report_poll`, `report_comment` | Giriş gerekli, POST | *(Faz 4)* Anketi / yorumu bildir |
 | `/admin/` | Django admin | Superuser | Hızlı yönetim için |
 
 - Giriş gerektiren sayfaya misafir girerse `/giris/?next=...` yönlendirmesi.
@@ -335,15 +340,17 @@ CSRF_TRUSTED_ORIGINS=https://*.vercel.app
 - Karanlık mod
 
 ### FAZ 4 — Güvenlik ve Ölçek *(fikir listesi)*
-- Oy ve anket oluşturma için hız sınırı (rate limit) *(anket oluşturma yapıldı: kullanıcı başına 5 dakikada bir anket; oy verme için henüz yok)*
-- Şifre sıfırlama ve e-posta doğrulama *(şifre sıfırlama yapıldı: e-postayla link, 5 dakika geçerli, canlıda Gmail SMTP ile çalışıyor; parola değişince bildirim maili gider. E-posta doğrulama yapılmadı)*
+- *(yapıldı)* Hız sınırları: kullanıcı başına 5 dakikada bir anket; aynı IP'den 10 dakikada en fazla 30 oy; aynı IP'den saatte en fazla 3 kayıt; kişi başı dakikada en fazla 3 yorum; saatte en fazla 3 doğrulama maili
+- *(yapıldı)* Şifre sıfırlama (e-postayla link, 5 dakika geçerli, canlıda Gmail SMTP ile çalışıyor; parola değişince bildirim maili gider)
+- *(yapıldı)* E-posta doğrulama: kayıtta 3 gün geçerli bir link gönderilir. Doğrulanmamış hesap giriş yapıp oy verebilir ama anket açamaz ve yorum yazamaz; sayfanın üstünde "linki tekrar gönder" uyarısı görünür. Bu özellik gelmeden önce açılmış hesaplar doğrulanmış sayıldı.
+- *(yapıldı)* Yorumlar: anket sayfasının altında düz liste (en fazla 500 karakter, düz metin, düzenleme yok). Oy vermemiş biri sonucu öğrenmesin diye yorumlar oy verdikten (ya da anket kapandıktan) sonra görünür; yazmak için giriş, doğrulanmış e-posta ve oy gerekir (anketin sahibi oy vermeden de yazabilir). Yorumu yazan da anketin sahibi de yorumu silebilir. Kartlarda yorum sayısı görünür.
 - *(yapıldı)* Giriş kilidi: aynı IP'den 5 hatalı parola → 5 dakika giriş yok
 - *(yapıldı)* Ayarlar sayfası: kullanıcı adı ve parola değiştirme (parola değişince bildirim maili), isteğe bağlı 150 karakterlik herkese açık profil yazısı (profil sayfasında yerinde düzenlenir, kayıtta da yazılabilir), sağ üstte avatar menüsü
 - *(yapıldı)* Kapanan anketler yalnızca "Kapananlar" sekmesinde listelenir (detay ve profil sayfalarında görünmeye devam eder)
 - *(yapıldı)* Canlı güncelleme: sayfa yenilenmeden yeni anketler ve yeni oylar görünür (dakikada bir kontrol, sekme görünürken ve son 5 dakikada etkileşim varken; ücretsiz sürüm limitleri için seyrek tutuldu)
 - *(yapıldı)* Anketin sahibi kendi anketinin oy yüzdelerini oy vermeden de görür (oy butonları kalır, isterse oy verebilir); başka kimse oy vermeden yüzde göremez
-- Uygunsuz içerik bildirme ve basit moderasyon
-- Sorgu optimizasyonu (`select_related` / `prefetch_related`), sayaç önbelleği
+- *(yapıldı)* Uygunsuz içerik bildirme: giriş yapmış kullanıcı bir anketi veya yorumu sebep seçerek bir kez bildirebilir; hiçbir şey otomatik gizlenmez, bildirimler Django admin'de incelenir ve gerekirse içerik oradan silinir
+- *(yapıldı)* Sorgu optimizasyonu: akış, profil ve anket sayfası içerik arttıkça sabit sayıda sorguyla çalışır (testle korunuyor). Sayaç önbelleği eklenmedi; bu ölçekte gerek yok
 
 ---
 

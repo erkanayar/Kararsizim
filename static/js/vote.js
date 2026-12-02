@@ -68,6 +68,28 @@
     card.querySelector(".poll-body").replaceChildren(...nodes);
     const total = card.querySelector(".total-votes");
     if (total) total.textContent = data.total_votes;
+    unlockComments();
+  }
+
+  // Poll page: comments are hidden until one votes. After a vote, fetch the
+  // page again and swap in the now-visible comments (the server decides).
+  function unlockComments() {
+    const section = document.querySelector("#yorumlar[data-locked]");
+    if (!section) return;
+    fetch(window.location.href, {
+      credentials: "same-origin", cache: "no-store", headers: { "X-Live-Update": "1" },
+    })
+      .then(function (res) { return res.ok ? res.text() : null; })
+      .then(function (html) {
+        if (!html) return;
+        const doc = new DOMParser().parseFromString(html, "text/html");
+        const fresh = doc.getElementById("yorumlar");
+        if (!fresh || fresh.hasAttribute("data-locked")) return;
+        const copy = fresh.cloneNode(true);
+        section.replaceWith(copy);
+        if (window.addCharCounters) window.addCharCounters(copy);
+      })
+      .catch(function () { /* a refresh shows them anyway */ });
   }
 
   function showError(card, message) {

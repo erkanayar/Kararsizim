@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Doğrulama linki geçersiz{% endblock %}
+{% block content %}
+<section class="panel">
+  <h1>{% if expired %}Linkin süresi dolmuş ⌛{% else %}Link geçersiz{% endif %}</h1>
+  <p>{% if expired %}Bu doğrulama linki artık kullanılamıyor.{% else %}Bu doğrulama linki hatalı ya da eksik kopyalanmış.{% endif %}</p>
+  {% if user.is_authenticated and user.needs_email_verification %}
+    <form method="post" action="{% url 'resend_verification' %}">
+      {% csrf_token %}
+      <button type="submit" class="btn">Yeni link gönder</button>
+    </form>
+  {% elif not user.is_authenticated %}
+    <p class="muted"><a href="{% url 'login' %}">Giriş yaptıktan</a> sonra sayfanın üstündeki uyarıdan yeni bir link isteyebilirsin.</p>
+  {% endif %}
+  <p class="muted center"><a href="{% url 'feed' %}">Anketlere dön</a></p>
+</section>
+{% endblock %}

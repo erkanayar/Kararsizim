@@ -14,8 +14,10 @@
 {% block content %}
   <p class="detail-back"><a class="back" href="{% url 'feed' %}">← Tüm anketler</a></p>
   {% include "polls/_poll_card.html" with link=False compact=False %}
+  {% include "polls/_comments.html" %}
 {% endblock %}
 {% block scripts %}
+<script src="{% static 'js/char-counter.js' %}" defer></script>
 <script src="{% static 'js/vote.js' %}" defer></script>
 <script src="{% static 'js/confirm-dialog.js' %}" defer></script>
 <script src="{% static 'js/share.js' %}" defer></script>

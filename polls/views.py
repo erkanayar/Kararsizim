@@ -10,17 +10,19 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, OuterRef, Prefetch, Q, Subquery
+from django.db.models.functions import Coalesce
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
+from accounts import throttle
 from accounts.forms import BioForm
 
-from .forms import PollForm
-from .models import Choice, Poll, Vote
+from .forms import CommentForm, PollForm
+from .models import Choice, Comment, Poll, Report, Vote
 
 User = get_user_model()
 
@@ -68,7 +70,19 @@ def _remember_guest(response, token):
 
 
 def _with_choices(queryset):
-    return queryset.select_related("author").prefetch_related(
+    """Polls with author, per-choice vote counts and the comment count.
+
+    Three queries per page whatever its size (polls, choices, plus the
+    visitor's own votes in _prepare). The comment count is a subquery rather
+    than a Count() join, which would multiply the "populer" vote totals.
+    """
+    comment_count = (
+        Comment.objects.filter(poll=OuterRef("pk")).order_by()
+        .values("poll").annotate(n=Count("id")).values("n")
+    )
+    return queryset.select_related("author").annotate(
+        comment_count=Coalesce(Subquery(comment_count), 0)
+    ).prefetch_related(
         Prefetch(
             "choices",
             queryset=Choice.objects.annotate(vote_count=Count("votes")).order_by("order", "id"),
@@ -127,6 +141,12 @@ def _prepare(polls, request):
         # The author sees the percentages of their own poll even before voting
         # (user's decision); everyone else who may still vote sees none.
         poll.show_results = not poll.can_vote or poll.is_owner
+        # Comments could give the result away ("Sinema çok önde"), so they
+        # follow the same rule as the numbers. Writing also needs an account
+        # and a vote (or being the author); verification is checked separately.
+        poll.show_comments = poll.show_results
+        poll.can_comment = user.is_authenticated and (poll.has_voted or poll.is_owner)
+        poll.can_report = user.is_authenticated and not poll.is_owner
         poll.choice_rows = [
             {
                 "id": c.id,
@@ -220,11 +240,108 @@ def user_polls(request, username):
     return render(request, "polls/user.html", context)
 
 
-def poll_detail(request, pk):
+def _get_prepared_poll(request, pk):
     poll = get_object_or_404(_with_choices(Poll.objects.all()), pk=pk)
-    poll = _prepare([poll], request)[0]
-    share_url = request.build_absolute_uri(reverse("poll_detail", args=[poll.pk]))
-    return render(request, "polls/detail.html", {"poll": poll, "share_url": share_url})
+    return _prepare([poll], request)[0]
+
+
+def _render_detail(request, poll, comment_form=None, status=200):
+    comments = []
+    if poll.show_comments:
+        comments = list(poll.comments.select_related("author"))
+        for c in comments:
+            c.can_delete = request.user.is_authenticated and request.user.id in (
+                c.author_id, poll.author_id)
+            c.can_report = request.user.is_authenticated and request.user.id != c.author_id
+    # can_comment implies a logged-in user, so needs_email_verification exists.
+    must_verify = poll.can_comment and request.user.needs_email_verification
+    if comment_form is None and poll.can_comment and not must_verify:
+        comment_form = CommentForm()
+    context = {
+        "must_verify_to_comment": must_verify,
+        "poll": poll,
+        "share_url": request.build_absolute_uri(reverse("poll_detail", args=[poll.pk])),
+        "comments": comments,
+        "comment_form": comment_form,
+        "report_reasons": Report.REASONS,
+    }
+    return render(request, "polls/detail.html", context, status=status)
+
+
+def poll_detail(request, pk):
+    return _render_detail(request, _get_prepared_poll(request, pk))
+
+
+@require_POST
+@login_required
+def comment_create(request, pk):
+    poll = _get_prepared_poll(request, pk)
+    # The page never offers the form in these cases, so a plain 403 is enough.
+    if not poll.can_comment or request.user.needs_email_verification:
+        raise PermissionDenied
+    form = CommentForm(request.POST)
+    if not form.is_valid():
+        return _render_detail(request, poll, form, status=400)
+    count, seconds = settings.COMMENT_RATE_LIMIT
+    recent = Comment.objects.filter(
+        author=request.user, created_at__gt=timezone.now() - timedelta(seconds=seconds)
+    ).count()
+    if recent >= count:
+        # Keep what was typed so nothing is lost.
+        form.add_error(None, "Çok hızlı yorum yazıyorsun. Biraz bekleyip tekrar dene.")
+        return _render_detail(request, poll, form, status=429)
+    comment = Comment.objects.create(poll_id=poll.pk, author=request.user,
+                                     text=form.cleaned_data["text"])
+    messages.success(request, "Yorumun eklendi. 💬")
+    return redirect(reverse("poll_detail", args=[poll.pk]) + f"#yorum-{comment.pk}")
+
+
+@require_POST
+@login_required
+def comment_delete(request, pk):
+    """The comment's author or the poll's author may delete it."""
+    comment = get_object_or_404(Comment.objects.select_related("poll"), pk=pk)
+    if request.user.id not in (comment.author_id, comment.poll.author_id):
+        raise PermissionDenied
+    poll_id = comment.poll_id
+    comment.delete()
+    messages.success(request, "Yorum silindi.")
+    return redirect(reverse("poll_detail", args=[poll_id]) + "#yorumlar")
+
+
+def _file_report(request, poll, **target):
+    reason = request.POST.get("reason", "")
+    if reason not in dict(Report.REASONS):
+        messages.error(request, "Bir bildirim sebebi seç.")
+    else:
+        try:
+            with transaction.atomic():
+                Report.objects.create(reporter=request.user, reason=reason, **target)
+        except IntegrityError:
+            messages.info(request, "Bunu zaten bildirdin. Teşekkürler!")
+        else:
+            messages.success(request, "Bildirimin alındı. Teşekkürler, inceleyeceğiz.")
+    return redirect("poll_detail", pk=poll.pk)
+
+
+@require_POST
+@login_required
+def report_poll(request, pk):
+    poll = _get_prepared_poll(request, pk)
+    if not poll.can_report:  # one's own poll
+        raise PermissionDenied
+    return _file_report(request, poll, poll_id=poll.pk)
+
+
+@require_POST
+@login_required
+def report_comment(request, pk):
+    comment = get_object_or_404(Comment, pk=pk)
+    poll = _get_prepared_poll(request, comment.poll_id)
+    # Only comments this visitor can actually see, and never their own.
+    if not poll.show_comments or comment.author_id == request.user.id:
+        raise PermissionDenied
+    return _file_report(request, poll, comment=comment)
 
 
 def _cooldown_minutes_left(user):
@@ -241,8 +358,14 @@ def _cooldown_minutes_left(user):
     return math.ceil(left / 60) if left > 0 else None
 
 
+VERIFY_FIRST = "Anket açmak için önce e-posta adresini doğrula. Sana gönderdiğimiz maildeki linke tıkla."
+
+
 @login_required
 def poll_create(request):
+    if request.user.needs_email_verification:
+        messages.error(request, VERIFY_FIRST)
+        return redirect("feed")
     form = PollForm(request.POST if request.method == "POST" else None)
     if request.method == "POST" and form.is_valid():
         with transaction.atomic():
@@ -313,6 +436,11 @@ def vote(request, pk):
     if choice is None:
         return fail("Geçersiz seçenek.", 400)
 
+    # Per-IP limit, so clearing cookies to vote again only works a few times.
+    ip_key = throttle.client_key(request)
+    if throttle.over_limit("vote", ip_key, settings.VOTE_RATE_LIMIT):
+        return fail("Çok hızlı oy veriyorsun. Biraz bekleyip tekrar dene.", 429)
+
     # Who is voting: a logged-in user, or a guest identified by a signed-cookie token.
     token = _voter_token(request)
     new_guest_token = None
@@ -331,6 +459,7 @@ def vote(request, pk):
             Vote.objects.create(poll=poll, choice=choice, **voter)
     except IntegrityError:
         return fail("Bu ankete zaten oy verdin.", 409)
+    throttle.record("vote", ip_key)
 
     if wants_json:
         response = JsonResponse(_results_payload(poll.pk, choice.pk))

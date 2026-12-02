@@ -6,11 +6,12 @@ from .models import LoginAttempt, User
 
 @admin.register(User)
 class CustomUserAdmin(UserAdmin):
-    list_display = ("username", "email", "is_staff", "date_joined")
+    list_display = ("username", "email", "email_verified", "is_staff", "date_joined")
+    list_filter = ("email_verified", "is_staff", "is_active")
     search_fields = ("username", "email")
     ordering = ("-date_joined",)
     fieldsets = (
-        (None, {"fields": ("email", "username", "password")}),
+        (None, {"fields": ("email", "email_verified", "username", "password")}),
         ("Yetkiler", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Tarihler", {"fields": ("last_login", "date_joined")}),
     )

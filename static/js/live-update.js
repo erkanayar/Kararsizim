@@ -28,15 +28,34 @@
   let paused = false;            // idle: waiting for the next interaction
   let lastActivity = Date.now();
 
-  // Same markup minus the per-render CSRF token, so unchanged cards compare equal.
+  // Same markup minus the per-render CSRF token and what scripts added
+  // (character counters), so unchanged parts compare equal.
   function signature(node) {
     const copy = node.cloneNode(true);
-    copy.querySelectorAll("input[name=csrfmiddlewaretoken]").forEach(function (i) { i.remove(); });
+    copy.querySelectorAll("input[name=csrfmiddlewaretoken], .char-count").forEach(function (i) { i.remove(); });
+    copy.querySelectorAll("[data-counter-ready]").forEach(function (i) { i.removeAttribute("data-counter-ready"); });
+    copy.querySelectorAll("details[open]").forEach(function (d) { d.removeAttribute("open"); });
     return copy.innerHTML;
   }
 
+  // Voting right now, or a "Bildir" box is open: leave it alone.
   function busy(card) {
-    return !!card.querySelector(".option:disabled");
+    return !!card.querySelector(".option:disabled, details[open]");
+  }
+
+  // Poll page: new comments appear too, unless the visitor is writing one
+  // (focus or text in the box) or has a "Bildir" box open.
+  function updateComments(doc) {
+    const section = document.getElementById("yorumlar");
+    const fresh = doc.getElementById("yorumlar");
+    if (!section || !fresh) return;
+    if (section.contains(document.activeElement) || section.querySelector("details[open]")) return;
+    const draft = section.querySelector("textarea");
+    if (draft && draft.value.trim()) return;
+    if (signature(section) === signature(fresh)) return;
+    const copy = fresh.cloneNode(true);
+    section.replaceWith(copy);
+    if (window.addCharCounters) window.addCharCounters(copy);
   }
 
   function showShareButtons(root) {
@@ -98,6 +117,7 @@
       old.replaceWith(copy);
       showShareButtons(copy);
     });
+    updateComments(doc);
 
     // Visitor is scrolled down or busy: offer the new list instead of jumping.
     if (listChanged) showBanner(freshArea);

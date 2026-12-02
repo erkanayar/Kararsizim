@@ -77,3 +77,36 @@ def record_failure(request):
 
 def on_login_failed(sender, credentials, request=None, **kwargs):
     record_failure(request)
+
+
+# --- Sliding-window rate limits (votes, sign-ups, verification mails) -------
+#
+# The check and the record are two steps, so a burst of parallel requests can
+# overshoot a limit by a few. That is acceptable here: the goal is to stop
+# repeated cookie-clearing and bulk sign-ups, not to count exactly.
+
+def over_limit(scope, key, limit):
+    """True if `key` already did `scope` `limit[0]` times within the last `limit[1]` seconds."""
+    from .models import RateEvent
+
+    if key is None:
+        return False
+    count, seconds = limit
+    since = timezone.now() - timedelta(seconds=seconds)
+    return RateEvent.objects.filter(scope=scope, key=key, created_at__gt=since).count() >= count
+
+
+def record(scope, key):
+    from .models import RateEvent
+
+    if key is None:
+        return
+    now = timezone.now()
+    RateEvent.objects.create(scope=scope, key=key, created_at=now)
+    # Every window is at most an hour; a day of history is plenty.
+    RateEvent.objects.filter(scope=scope, created_at__lt=now - RETENTION).delete()
+
+
+def minutes_text(seconds):
+    minutes = max(1, seconds // 60)
+    return f"{minutes} dakika"

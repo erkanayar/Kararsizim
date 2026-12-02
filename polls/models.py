@@ -89,3 +89,78 @@ class Vote(models.Model):
     def save(self, *args, **kwargs):
         self.clean()
         super().save(*args, **kwargs)
+
+
+COMMENT_MAX_LENGTH = 500
+
+
+class Comment(models.Model):
+    """A plain-text comment under a poll (flat list, oldest first).
+
+    Who may read and write is decided in polls.views._prepare: readers must be
+    allowed to see the results, writers must also have voted (or own the poll).
+    """
+
+    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="comments")
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="comments"
+    )
+    text = models.TextField("yorum")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+
+    def __str__(self):
+        return self.text[:60]
+
+
+class Report(models.Model):
+    """A user's complaint about a poll or a comment, reviewed in the admin.
+
+    Nothing is hidden automatically (user's decision); the admin deletes what
+    breaks the rules. Each account can report a given item once.
+    """
+
+    REASONS = [
+        ("spam", "Spam / reklam"),
+        ("hakaret", "Hakaret / taciz"),
+        ("uygunsuz", "Uygunsuz içerik"),
+        ("diger", "Diğer"),
+    ]
+
+    reporter = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports"
+    )
+    poll = models.ForeignKey(
+        Poll, on_delete=models.CASCADE, related_name="reports", null=True, blank=True
+    )
+    comment = models.ForeignKey(
+        Comment, on_delete=models.CASCADE, related_name="reports", null=True, blank=True
+    )
+    reason = models.CharField("sebep", max_length=20, choices=REASONS)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(
+                condition=(
+                    models.Q(poll__isnull=False, comment__isnull=True)
+                    | models.Q(poll__isnull=True, comment__isnull=False)
+                ),
+                name="report_has_exactly_one_target",
+            ),
+            models.UniqueConstraint(
+                fields=["reporter", "poll"], name="one_report_per_user_per_poll",
+                condition=models.Q(poll__isnull=False),
+            ),
+            models.UniqueConstraint(
+                fields=["reporter", "comment"], name="one_report_per_user_per_comment",
+                condition=models.Q(comment__isnull=False),
+            ),
+        ]
+
+    def __str__(self):
+        target = f"yorum #{self.comment_id}" if self.comment_id else f"anket #{self.poll_id}"
+        return f"{target} · {self.get_reason_display()}"

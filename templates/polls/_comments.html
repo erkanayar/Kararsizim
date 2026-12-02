@@ -1,0 +1,57 @@
+{% load humanize %}
+{# Comments follow the result rule: hidden from anyone who may still vote (see _prepare). #}
+<section class="comments" id="yorumlar"{% if not poll.show_comments %} data-locked{% endif %} aria-labelledby="yorumlar-baslik">
+  <h2 id="yorumlar-baslik">Yorumlar{% if poll.show_comments %} <span class="muted">({{ comments|length }})</span>{% endif %}</h2>
+
+  {% if not poll.show_comments %}
+    <p class="muted comments-locked">💬 {% if poll.comment_count %}{{ poll.comment_count }} yorum var. {% endif %}Yorumlar, sonucu ele vermesinler diye oy verdikten sonra görünür.</p>
+  {% else %}
+    {% if comments %}
+      <ol class="comment-list">
+        {% for c in comments %}
+          <li class="comment" id="yorum-{{ c.pk }}">
+            <p class="comment-meta">
+              <a class="comment-author" href="{% url 'user_polls' c.author.username %}">@{{ c.author.username }}</a>
+              {% if c.author_id == poll.author_id %}<span class="comment-badge">Anketin sahibi</span>{% endif %}
+              · <time datetime="{{ c.created_at|date:'c' }}">{{ c.created_at|naturaltime }}</time>
+            </p>
+            <p class="comment-text">{{ c.text|linebreaksbr }}</p>
+            {% if c.can_delete or c.can_report %}
+              <div class="comment-actions">
+                {% if c.can_report %}
+                  {% url 'report_comment' c.pk as report_url %}
+                  {% include "polls/_report_form.html" with action=report_url what="yorumu" %}
+                {% endif %}
+                {% if c.can_delete %}
+                  <form method="post" action="{% url 'comment_delete' c.pk %}" data-confirm="Yorum kalıcı olarak silinir. Bu işlem geri alınamaz." data-confirm-title="Yorumu sil?" data-confirm-ok="Sil" data-confirm-tone="danger">
+                    {% csrf_token %}
+                    <button type="submit" class="link-danger">Sil</button>
+                  </form>
+                {% endif %}
+              </div>
+            {% endif %}
+          </li>
+        {% endfor %}
+      </ol>
+    {% else %}
+      <p class="muted">Henüz yorum yok.{% if comment_form %} İlk yorumu sen yaz!{% endif %}</p>
+    {% endif %}
+
+    {% if comment_form %}
+      <form method="post" action="{% url 'comment_create' poll.pk %}" class="comment-form" novalidate>
+        {% csrf_token %}
+        {% if comment_form.non_field_errors %}<ul class="errors" role="alert">{% for e in comment_form.non_field_errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <label class="sr-only" for="{{ comment_form.text.id_for_label }}">{{ comment_form.text.label }}</label>
+        {{ comment_form.text }}
+        {% if comment_form.text.errors %}<ul class="errors" role="alert">{% for e in comment_form.text.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
+        <button type="submit" class="btn btn-small">Yorum yap</button>
+      </form>
+    {% elif must_verify_to_comment %}
+      <p class="muted comments-note">Yorum yazmak için önce e-posta adresini doğrula (sayfanın üstündeki uyarıya bak).</p>
+    {% elif not user.is_authenticated %}
+      <p class="muted comments-note">Yorum yazmak için <a href="{% url 'login' %}?next={% url 'poll_detail' poll.pk %}">giriş yap</a> ya da <a href="{% url 'register' %}">kayıt ol</a>.</p>
+    {% else %}
+      <p class="muted comments-note">Yorumları yalnızca ankete oy verenler yazabilir.</p>
+    {% endif %}
+  {% endif %}
+</section>

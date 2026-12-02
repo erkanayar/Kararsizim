@@ -117,6 +117,10 @@ else:
 # locally with DEBUG). In production without SMTP the pages return 404, so
 # reset links never end up in server logs via the console backend.
 PASSWORD_RESET_ENABLED = bool(EMAIL_HOST) or DEBUG
+# New accounts must click a mailed link before opening polls or writing
+# comments (user's decision); only required where that mail can be delivered.
+EMAIL_VERIFICATION_ENABLED = PASSWORD_RESET_ENABLED
+EMAIL_VERIFICATION_MAX_AGE = 3 * 24 * 60 * 60  # the link works for 3 days
 
 # Failed logins: 5 wrong passwords from one IP lock that IP out for 5 minutes.
 LOGIN_MAX_FAILURES = 5
@@ -130,6 +134,14 @@ TRUST_X_FORWARDED_FOR = any(
 
 # A user may open a new poll only this long after their previous one (5 minutes).
 POLL_COOLDOWN_SECONDS = 5 * 60
+
+# Rate limits as (max actions, window in seconds), user's decision. Votes and
+# sign-ups count per client IP (IPv6: /64), comments and verification mails
+# per account. See accounts/throttle.py.
+VOTE_RATE_LIMIT = (30, 10 * 60)
+SIGNUP_RATE_LIMIT = (3, 60 * 60)
+COMMENT_RATE_LIMIT = (3, 60)
+VERIFY_MAIL_RATE_LIMIT = (3, 60 * 60)
 
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "feed"

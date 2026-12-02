@@ -1,5 +1,6 @@
 import re
 
+from django.conf import settings
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.db import models
@@ -29,6 +30,8 @@ class CustomUserManager(UserManager):
     def create_superuser(self, username=None, email=None, password=None, **extra):
         if email:
             email = email.strip().lower()
+        # Made on the command line by the site owner, so no mail round trip.
+        extra.setdefault("email_verified", True)
         return super().create_superuser(username, email, password, **extra)
 
     def get_by_natural_key(self, email):
@@ -46,6 +49,10 @@ class User(AbstractUser):
     )
     # Optional public "about me" text shown on the profile page (plain text).
     bio = models.CharField("profil yazısı", max_length=BIO_COLUMN_LENGTH, blank=True, default="")
+    # Set by the link mailed at sign-up. Accounts that existed before e-mail
+    # verification was introduced were marked verified by the migration.
+    # db_default keeps inserts from older code (during a deploy) working.
+    email_verified = models.BooleanField("e-posta doğrulandı", default=False, db_default=False)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
@@ -67,6 +74,14 @@ class User(AbstractUser):
         """Avatar colour 1-5, the same formula as the feed and profile pages."""
         return (self.pk % 5) + 1 if self.pk else 1
 
+    @property
+    def needs_email_verification(self):
+        """True while this account may not open polls or write comments.
+
+        Only enforced where mail can actually be delivered (see settings).
+        """
+        return settings.EMAIL_VERIFICATION_ENABLED and not self.email_verified
+
     def validate_unique(self, exclude=None):
         super().validate_unique(exclude)
         if exclude and "username" in exclude:
@@ -86,3 +101,21 @@ class LoginAttempt(models.Model):
 
     def __str__(self):
         return self.key
+
+
+class RateEvent(models.Model):
+    """One counted action (a vote, a sign-up, ...) for the rate limits in accounts.throttle.
+
+    Stored in the database because Vercel instances share no memory.
+    `key` is a client IP (IPv6: /64) or a user id, depending on the scope.
+    """
+
+    scope = models.CharField(max_length=20)
+    key = models.CharField(max_length=64)
+    created_at = models.DateTimeField(db_index=True)
+
+    class Meta:
+        indexes = [models.Index(fields=["scope", "key", "created_at"], name="rateevent_lookup")]
+
+    def __str__(self):
+        return f"{self.scope}:{self.key}"

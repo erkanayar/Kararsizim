@@ -45,6 +45,16 @@
   </header>
 
   <main class="container">
+    {% if user.is_authenticated and user.needs_email_verification %}
+      <div class="verify-banner" role="note">
+        <p>📧 E-posta adresini henüz doğrulamadın. Anket açmak ve yorum yazmak için sana gönderdiğimiz maildeki linke tıkla.</p>
+        <form method="post" action="{% url 'resend_verification' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          <button type="submit" class="link-action">Linki tekrar gönder</button>
+        </form>
+      </div>
+    {% endif %}
     {% if request.headers.x_live_update != "1" and messages %}
       <ul class="messages" role="status">
         {% for message in messages %}

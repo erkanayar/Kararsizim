@@ -1,0 +1,14 @@
+{# Needs: action (URL), what ("anketi" / "yorumu"), report_reasons. <details> works without JS. #}
+<details class="report">
+  <summary class="link-action report-toggle">Bildir</summary>
+  <form method="post" action="{{ action }}" class="report-form">
+    {% csrf_token %}
+    <fieldset>
+      <legend>Bu {{ what }} neden bildiriyorsun?</legend>
+      {% for value, label in report_reasons %}
+        <label class="report-reason"><input type="radio" name="reason" value="{{ value }}" required> {{ label }}</label>
+      {% endfor %}
+    </fieldset>
+    <button type="submit" class="btn btn-small">Bildir</button>
+  </form>
+</details>

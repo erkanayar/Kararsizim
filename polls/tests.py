@@ -849,10 +849,28 @@ class ResultBarTests(TestCase):
         self.assertContains(resp, "Karar net")
         self.assertContains(resp, ">5</span> kişi oy verdi")
 
+    def test_voter_sees_choice_names_and_percentages_on_feed(self):
+        self.client.force_login(User.objects.get(username="oy0"))  # voted for Sinema
+        resp = self.client.get(reverse("feed"))
+        self.assertContains(resp, 'class="stack-legend"')
+        self.assertContains(resp, 'class="legend-item opt-1 is-chosen"')
+        self.assertContains(resp, 'Senin seçimin">✓</span> Sinema</span><span class="legend-pct">%80<')
+        self.assertContains(resp, 'Restoran</span><span class="legend-pct">%20<')
+        self.assertContains(resp, 'Ev</span><span class="legend-pct">%0<')
+
+    def test_legend_escapes_choice_text(self):
+        poll = make_poll(self.author, question="Kaçış", texts=("<b>kalın</b>", "düz"))
+        Vote.objects.create(user=self.author, poll=poll, choice=poll.choices.first())
+        self.client.force_login(self.author)
+        resp = self.client.get(reverse("feed"))
+        self.assertContains(resp, "&lt;b&gt;kalın&lt;/b&gt;")
+        self.assertNotContains(resp, "<b>kalın</b>")
+
     def test_logged_in_non_voter_gets_no_bar_or_verdict(self):
         self.client.force_login(make_user("izleyici"))
         resp = self.client.get(reverse("feed"))
         self.assertNotContains(resp, 'class="stack"')
+        self.assertNotContains(resp, "stack-legend")
         self.assertNotContains(resp, "Karar net")
         self.assertNotContains(resp, "%80")
         self.assertContains(resp, ">5</span> kişi oy verdi")  # total is still shown

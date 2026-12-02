@@ -36,6 +36,11 @@
         <div class="stack" role="img" aria-label="{{ poll.stack_label }}">
           {% for c in poll.choice_rows %}{% if c.percent %}<span class="stack-seg opt-{{ c.slot }}" style="flex: {{ c.percent|unlocalize }} 1 0%"></span>{% endif %}{% endfor %}
         </div>
+        <ul class="stack-legend">
+          {% for c in poll.choice_rows %}
+            <li class="legend-item opt-{{ c.slot }}{% if c.chosen %} is-chosen{% endif %}"><span class="legend-text">{% if c.chosen %}<span aria-label="Senin seçimin">✓</span> {% endif %}{{ c.text }}</span><span class="legend-pct">%{{ c.percent|floatformat:"0" }}</span></li>
+          {% endfor %}
+        </ul>
       {% else %}
         <ul class="results">
           {% for c in poll.choice_rows %}

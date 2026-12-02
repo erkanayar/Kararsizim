@@ -32,6 +32,20 @@
     return stack;
   }
 
+  function buildLegend(data) {
+    const list = el("ul", "stack-legend");
+    data.choices.forEach(function (c, i) {
+      const chosen = c.id === data.user_choice_id;
+      const li = el("li", "legend-item opt-" + ((i % 5) + 1) + (chosen ? " is-chosen" : ""));
+      li.append(
+        el("span", "legend-text", (chosen ? "✓ " : "") + c.text),
+        el("span", "legend-pct", "%" + Math.round(c.percent))
+      );
+      list.appendChild(li);
+    });
+    return list;
+  }
+
   function buildRows(data) {
     const list = el("ul", "results");
     data.choices.forEach(function (c, i) {
@@ -49,7 +63,7 @@
 
   function renderResults(card, data) {
     const compact = card.dataset.compact === "1";
-    const nodes = [compact ? buildStack(data) : buildRows(data)];
+    const nodes = compact ? [buildStack(data), buildLegend(data)] : [buildRows(data)];
     if (data.verdict) nodes.push(el("p", "verdict", data.verdict));
     card.querySelector(".poll-body").replaceChildren(...nodes);
     const total = card.querySelector(".total-votes");

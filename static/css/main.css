@@ -228,6 +228,13 @@ small { display: block; }
 /* stacked result bar (compact cards) */
 .stack { display: flex; gap: 2px; height: 8px; border-radius: 999px; overflow: hidden; background: var(--surface-2); }
 .stack-seg { background: var(--c); min-width: 3px; }
+/* choice names + percentages under the stacked bar */
+.stack-legend { list-style: none; margin: .6rem 0 0; padding: 0; display: flex; flex-direction: column; gap: .25rem; font-size: .85rem; }
+.legend-item { display: flex; align-items: center; gap: .5rem; min-width: 0; }
+.legend-item::before { content: ""; width: .55rem; height: .55rem; border-radius: 50%; background: var(--c); flex: none; }
+.legend-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.legend-item.is-chosen .legend-text { font-weight: 700; }
+.legend-pct { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-weight: 700; color: var(--text-muted); }
 
 /* voting options */
 .options { display: flex; flex-direction: column; gap: .5rem; }

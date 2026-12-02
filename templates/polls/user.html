@@ -23,13 +23,17 @@
             {% for key, label in avatar_choices %}
               <label class="avatar-option">
                 <input type="radio" name="avatar" value="{{ key }}"{% if user.avatar == key %} checked{% endif %}>
-                <img class="avatar avatar-img avatar-lg" src="{% static 'img/avatars/'|add:key|add:'.svg' %}" alt="" width="112" height="112">
+                <img class="avatar avatar-img avatar-lg" src="{% asset 'img/avatars/'|add:key|add:'.svg' %}" alt="" width="112" height="112">
                 <span class="avatar-name">{{ label }}</span>
               </label>
             {% endfor %}
           </div>
         </fieldset>
-        <button type="submit" class="btn btn-small">Kaydet</button>
+        <div class="avatar-picker-actions">
+          <button type="submit" class="btn btn-small">Kaydet</button>
+          {# A reset button puts the radios back to the saved avatar even without JS; user-menu.js also closes the box. #}
+          <button type="reset" class="btn btn-small btn-soft">Vazgeç</button>
+        </div>
       </form>
     </details>
   {% else %}
@@ -78,12 +82,12 @@
 </div>
 {% endblock %}
 {% block scripts %}
-<script src="{% static 'js/vote.js' %}" defer></script>
-<script src="{% static 'js/confirm-dialog.js' %}" defer></script>
-<script src="{% static 'js/share.js' %}" defer></script>
-<script src="{% static 'js/live-update.js' %}" defer></script>
+<script src="{% asset 'js/vote.js' %}" defer></script>
+<script src="{% asset 'js/confirm-dialog.js' %}" defer></script>
+<script src="{% asset 'js/share.js' %}" defer></script>
+<script src="{% asset 'js/live-update.js' %}" defer></script>
 {% if bio_form %}
-<script src="{% static 'js/char-counter.js' %}" defer></script>
-<script src="{% static 'js/bio-edit.js' %}" defer></script>
+<script src="{% asset 'js/char-counter.js' %}" defer></script>
+<script src="{% asset 'js/bio-edit.js' %}" defer></script>
 {% endif %}
 {% endblock %}

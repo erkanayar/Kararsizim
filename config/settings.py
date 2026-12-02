@@ -66,6 +66,8 @@ TEMPLATES = [
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
             ],
+            # {% asset %}: static URLs with a cache-busting version (config/assets.py)
+            "builtins": ["config.assets"],
         },
     },
 ]

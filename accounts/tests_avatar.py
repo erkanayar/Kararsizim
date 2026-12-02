@@ -35,6 +35,8 @@ class AvatarTests(TestCase):
             self.assertContains(resp, f'value="{key}"')
             self.assertContains(resp, label)
         self.assertContains(resp, 'name="avatar" value="" checked')
+        # "Vazgeç" is a reset button: it restores the saved pick even without JS.
+        self.assertContains(resp, '<button type="reset" class="btn btn-small btn-soft">Vazgeç</button>')
 
     def test_other_profiles_and_guests_get_no_picker(self):
         User.objects.create_user("baska", "baska@example.com", PASSWORD)

@@ -1,7 +1,49 @@
 import json
+import re
+from unittest import mock
 
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.template import Context, Template
+from django.test import SimpleTestCase, TestCase, override_settings
+
+from . import assets
+
+
+class AssetTagTests(TestCase):
+    """{% asset %} adds a version so browsers fetch new CSS/JS after a deploy."""
+
+    def render(self, text):
+        return Template(text).render(Context())
+
+    def test_version_is_added(self):
+        self.assertRegex(assets.VERSION, r"^[0-9a-f]{10}$")
+        self.assertEqual(self.render("{% asset 'css/main.css' %}"),
+                         f"/static/css/main.css?v={assets.VERSION}")
+
+    def test_version_changes_when_a_static_file_changes(self):
+        real_open = open
+        def changed(path, *args, **kwargs):
+            if str(path).replace("\\", "/").endswith("static/css/main.css"):
+                return mock.mock_open(read_data=b"body{}")()
+            return real_open(path, *args, **kwargs)
+        with mock.patch("builtins.open", changed):
+            self.assertNotEqual(assets._compute_version(), assets.VERSION)
+        self.assertEqual(assets._compute_version(), assets.VERSION)  # stable otherwise
+
+    def test_without_static_sources_falls_back_to_commit_or_nothing(self):
+        with override_settings(STATICFILES_DIRS=[]):
+            with mock.patch.dict("os.environ", {"VERCEL_GIT_COMMIT_SHA": "abcdef1234567890"}):
+                self.assertEqual(assets._compute_version(), "abcdef1234")
+            with mock.patch.dict("os.environ", {}, clear=True):
+                self.assertEqual(assets._compute_version(), "")
+        with mock.patch.object(assets, "VERSION", ""):
+            self.assertEqual(self.render("{% asset 'js/vote.js' %}"), "/static/js/vote.js")
+
+    def test_pages_use_versioned_urls_only(self):
+        html = self.client.get("/").content.decode()
+        self.assertIn(f"/static/css/main.css?v={assets.VERSION}", html)
+        self.assertIn(f"/static/js/vote.js?v={assets.VERSION}", html)
+        self.assertEqual(re.findall(r'/static/[^"?]+"', html), [])  # none without ?v=
 
 
 class VercelConfigTests(SimpleTestCase):

@@ -22,7 +22,7 @@
           {# <details> opens and closes without JS; user-menu.js only adds outside-click/Escape closing. #}
           <details class="user-menu">
             <summary class="user-menu-toggle" aria-label="Hesap menüsü: @{{ user.username }}">
-              <span class="avatar avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
+              {% include "partials/_avatar.html" with u=user size="" %}
             </summary>
             <div class="user-menu-panel">
               <a class="user-menu-item user-menu-head" href="{% url 'user_polls' user.username %}">

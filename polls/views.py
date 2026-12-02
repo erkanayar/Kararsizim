@@ -233,7 +233,7 @@ def user_polls(request, username):
     if author.username != username:
         return redirect("user_polls", username=author.username)
     page = _paginate(request, Poll.objects.filter(author=author))
-    context = {"page": page, "profile_user": author, "avatar_slot": (author.pk % 5) + 1}
+    context = {"page": page, "profile_user": author}
     if request.user.is_authenticated and request.user.pk == author.pk:
         # The owner edits the profile text in place (posts to accounts.bio_update).
         context["bio_form"] = BioForm(initial={"bio": author.bio})

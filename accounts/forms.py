@@ -5,7 +5,7 @@ from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 
 from . import throttle
-from .models import BIO_MAX_LENGTH, validate_username
+from .models import AVATARS, BIO_MAX_LENGTH, validate_username
 
 User = get_user_model()
 
@@ -134,6 +134,14 @@ class UsernameChangeForm(forms.Form):
         if taken.exists():
             raise forms.ValidationError("Bu kullanıcı adı zaten alınmış.")
         return username
+
+
+class AvatarForm(forms.Form):
+    # "" = the coloured initial. Anything not in the list is rejected here.
+    avatar = forms.ChoiceField(
+        label="Avatar", required=False, choices=[("", "Baş harfim")] + AVATARS,
+        error_messages={"invalid_choice": "Listeden bir avatar seç."},
+    )
 
 
 class BioForm(forms.Form):

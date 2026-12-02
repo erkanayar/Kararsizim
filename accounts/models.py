@@ -13,6 +13,20 @@ USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
 BIO_MAX_LENGTH = 150
 BIO_COLUMN_LENGTH = 300
 
+# Preset avatars a user may pick (user's decision: no uploads). Each key is a
+# file in static/img/avatars/<key>.svg, drawn for this project. Add new ones
+# at the end; keys are stored in the database, so never rename one.
+AVATARS = [
+    ("kedi", "Kedi"),
+    ("kopek", "Köpek"),
+    ("tilki", "Tilki"),
+    ("baykus", "Baykuş"),
+    ("panda", "Panda"),
+    ("tavsan", "Tavşan"),
+    ("ayi", "Ayı"),
+    ("penguen", "Penguen"),
+]
+
 
 def validate_username(value):
     if not USERNAME_RE.match(value):
@@ -53,6 +67,10 @@ class User(AbstractUser):
     # verification was introduced were marked verified by the migration.
     # db_default keeps inserts from older code (during a deploy) working.
     email_verified = models.BooleanField("e-posta doğrulandı", default=False, db_default=False)
+    # One of AVATARS, or "" for the coloured initial. db_default keeps inserts
+    # from older code (during a deploy) working.
+    avatar = models.CharField("avatar", max_length=20, choices=AVATARS, blank=True,
+                              default="", db_default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
@@ -73,6 +91,15 @@ class User(AbstractUser):
     def avatar_slot(self):
         """Avatar colour 1-5, the same formula as the feed and profile pages."""
         return (self.pk % 5) + 1 if self.pk else 1
+
+    @property
+    def avatar_path(self):
+        """Static path of the chosen preset avatar, or "" for the initial.
+
+        Only known keys map to a file, so a stray value can never point
+        anywhere else.
+        """
+        return f"img/avatars/{self.avatar}.svg" if self.avatar in dict(AVATARS) else ""
 
     @property
     def needs_email_verification(self):

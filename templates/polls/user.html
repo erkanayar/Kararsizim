@@ -3,7 +3,7 @@
 {% block title %}@{{ profile_user.username }}{% endblock %}
 {% block content %}
 <header class="profile-head">
-  <span class="avatar avatar-lg avatar-{{ avatar_slot }}" aria-hidden="true">{{ profile_user.username|first|upper }}</span>
+  {% include "partials/_avatar.html" with u=profile_user size="avatar-lg" %}
   <div>
     <h1>@{{ profile_user.username }}</h1>
     <p class="muted">{{ page.paginator.count }} anket</p>

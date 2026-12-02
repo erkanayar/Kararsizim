@@ -24,7 +24,7 @@
       <ol class="comment-list">
         {% for c in comments %}
           <li class="comment{% if c.author_id == poll.author_id %} is-owner{% endif %}" id="yorum-{{ c.pk }}">
-            <a class="avatar avatar-sm avatar-{{ c.author.avatar_slot }}" href="{% url 'user_polls' c.author.username %}" aria-hidden="true" tabindex="-1">{{ c.author.username|first|upper }}</a>
+            <a class="comment-avatar" href="{% url 'user_polls' c.author.username %}" aria-hidden="true" tabindex="-1">{% include "partials/_avatar.html" with u=c.author size="avatar-sm" %}</a>
             <div class="comment-body">
               {# Sil / Bildir sit on the name row, so they take no extra line. #}
               <div class="comment-head">
@@ -65,7 +65,7 @@
       <form method="post" action="{% url 'comment_create' poll.pk %}" class="comment-form" novalidate>
         {% csrf_token %}
         <div class="composer">
-          <span class="avatar avatar-sm avatar-{{ user.avatar_slot }}" aria-hidden="true">{{ user.username|first|upper }}</span>
+          {% include "partials/_avatar.html" with u=user size="avatar-sm" %}
           <div class="composer-main">
             <label class="sr-only" for="{{ comment_form.text.id_for_label }}">{{ comment_form.text.label }}</label>
             {{ comment_form.text }}

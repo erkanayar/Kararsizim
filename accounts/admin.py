@@ -11,7 +11,7 @@ class CustomUserAdmin(UserAdmin):
     search_fields = ("username", "email")
     ordering = ("-date_joined",)
     fieldsets = (
-        (None, {"fields": ("email", "email_verified", "username", "password")}),
+        (None, {"fields": ("email", "email_verified", "username", "avatar", "password")}),
         ("Yetkiler", {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
         ("Tarihler", {"fields": ("last_login", "date_joined")}),
     )

@@ -325,7 +325,7 @@ small { display: block; }
   padding: .8rem .9rem; scroll-margin-top: 1rem; box-shadow: var(--shadow);
 }
 .comment:target { border-color: var(--link); }
-.comment > .avatar { text-decoration: none; margin-top: .1rem; }
+.comment-avatar { flex: none; display: block; margin-top: .1rem; text-decoration: none; border-radius: 50%; }
 .avatar-sm { width: 2.1rem; height: 2.1rem; font-size: .85rem; }
 /* the poll author's own comments: accent line and a light tint */
 .comment.is-owner {
@@ -440,6 +440,24 @@ small { display: block; }
 .avatar-4 { background: #A66A00; }
 .avatar-5 { background: #1F6FBF; }
 .avatar-lg { width: 3.5rem; height: 3.5rem; font-size: 1.4rem; }
+/* preset avatar pictures carry their own coloured circle */
+.avatar-img { display: block; background: none; object-fit: cover; }
+
+/* settings: avatar picker (radio buttons, works without JS) */
+.avatar-picker fieldset { border: 0; margin: 0 0 1rem; padding: 0; }
+.avatar-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: .6rem; }
+.avatar-option {
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: .35rem;
+  padding: .6rem .3rem; margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md);
+  cursor: pointer; font-weight: 500; transition: border-color .15s ease, background .15s ease;
+}
+.avatar-option:hover { border-color: var(--border-strong); }
+.avatar-option input { position: absolute; opacity: 0; pointer-events: none; }
+.avatar-option:has(input:checked) { border-color: var(--link); background: var(--primary-soft); }
+.avatar-option:has(input:checked) .avatar { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--link); }
+.avatar-option:has(input:focus-visible) { outline: 2px solid var(--link); outline-offset: 2px; }
+.avatar-name { font-size: .8rem; color: var(--text-muted); }
+.avatar-option:has(input:checked) .avatar-name { color: var(--text); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) {
   .bar { animation: none; }

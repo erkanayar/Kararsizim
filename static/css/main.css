@@ -112,9 +112,9 @@ a { color: var(--link); }
 }
 .logo { display: inline-flex; align-items: center; gap: .5rem; color: var(--text); font-weight: 800; font-size: 1.1rem; text-decoration: none; }
 .logo-icon { display: block; width: 28px; height: 28px; border-radius: 7px; flex: none; }
-/* phones: the icon alone, otherwise the header buttons wrap to a second row
-   (the link keeps its name via aria-label) */
-@media (max-width: 420px) { .logo-text { display: none; } }
+/* phones: the name alone (user's decision: a new brand is known by its name,
+   not its icon), otherwise the header buttons wrap to a second row */
+@media (max-width: 420px) { .logo-icon { display: none; } }
 .nav { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; }
 .nav form { margin: 0; }
 .theme-toggle {

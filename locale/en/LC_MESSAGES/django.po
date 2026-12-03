@@ -264,6 +264,9 @@ msgstr "unverified"
 msgid "Henüz kullanıcı yok."
 msgstr "No users yet."
 
+msgid "Yönetilecek bölümler"
+msgstr "Sections to manage"
+
 msgid "%(count)d hesap askıya alındı."
 msgid_plural "%(count)d hesap askıya alındı."
 msgstr[0] "%(count)d account suspended."

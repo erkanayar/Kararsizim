@@ -1,36 +1,246 @@
-/* Additions to Django's admin (templates/admin/). Colours come from the
-   admin's own variables, so its light and dark themes both work. */
+/* Kararsızım look for Django's admin (templates/admin/).
+   Django's admin is styled through CSS variables; this file sets them to the
+   site's palette (static/css/main.css) for light and dark, then adds the
+   dashboard (kz-*) and a few shape tweaks. Never hard-code a colour in a rule:
+   use a variable so both themes work. */
 
-.admin-lang { display: inline; }
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("../fonts/inter-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "Inter"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("../fonts/inter-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+/* ---- light (Django's own selector pair, so this wins by coming later) ---- */
+html[data-theme="light"],
+:root {
+  --kz-bg: #F6F7FB;
+  --kz-surface: #FFFFFF;
+  --kz-soft: #ECEAFD;
+  --kz-text: #14142B;
+  --kz-muted: #62627A;
+  --kz-border: #E4E4EE;
+  --kz-shadow: 0 1px 2px rgb(20 20 43 / .05), 0 4px 16px rgb(20 20 43 / .04);
+
+  --primary: #3D2BD6;
+  --secondary: #3D2BD6;
+  --accent: #FFFFFF;
+  --primary-fg: #FFFFFF;
+  --body-fg: #14142B;
+  --body-bg: #FFFFFF;
+  --body-quiet-color: #62627A;
+  --body-medium-color: #3A3A52;
+  --body-loud-color: #14142B;
+  --header-color: #E4E0FF;
+  --header-branding-color: #FFFFFF;
+  --header-bg: #3D2BD6;
+  --header-link-color: #FFFFFF;
+  --breadcrumbs-fg: #62627A;
+  --breadcrumbs-link-fg: #3D2BD6;
+  --breadcrumbs-bg: #ECEAFD;
+  --link-fg: #3D2BD6;
+  --link-hover-color: #2A1CA8;
+  --link-selected-fg: #3D2BD6;
+  --hairline-color: #E4E4EE;
+  --border-color: #CFCFDF;
+  --error-fg: #C21F31;
+  --darkened-bg: #F6F7FB;
+  --selected-bg: #ECEAFD;
+  --selected-row: #F1EFFE;
+  --button-fg: #FFFFFF;
+  --button-bg: #3D2BD6;
+  --button-hover-bg: #3322BD;
+  --default-button-bg: #3D2BD6;
+  --default-button-hover-bg: #3322BD;
+  --close-button-bg: #62627A;
+  --close-button-hover-bg: #3A3A52;
+  --delete-button-bg: #D6283A;
+  --delete-button-hover-bg: #B81F30;
+  --object-tools-bg: #3D2BD6;
+  --object-tools-hover-bg: #3322BD;
+  --font-family-primary: "Inter", system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif,
+    "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+}
+
+/* ---- dark: the site's dark palette ---- */
+html[data-theme="dark"] {
+  --kz-bg: #0F1020;
+  --kz-surface: #181A2E;
+  --kz-soft: #26234F;
+  --kz-text: #ECECF6;
+  --kz-muted: #A3A5C2;
+  --kz-border: #2B2E4A;
+  --kz-shadow: 0 1px 2px rgb(0 0 0 / .3);
+
+  --primary: #5B49F0;
+  --secondary: #5B49F0;
+  --primary-fg: #FFFFFF;
+  --body-fg: #ECECF6;
+  --body-bg: #181A2E;
+  --body-quiet-color: #A3A5C2;
+  --body-medium-color: #D4D5E6;
+  --body-loud-color: #FFFFFF;
+  --header-color: #D9D4FF;
+  --header-bg: #2A1F8F;
+  --breadcrumbs-fg: #A3A5C2;
+  --breadcrumbs-link-fg: #B9AFFF;
+  --breadcrumbs-bg: #1D1B3D;
+  --link-fg: #B9AFFF;
+  --link-hover-color: #D6D0FF;
+  --link-selected-fg: #B9AFFF;
+  --hairline-color: #2B2E4A;
+  --border-color: #3B3F63;
+  --error-fg: #FF8A96;
+  --darkened-bg: #0F1020;
+  --selected-bg: #26234F;
+  --selected-row: #221F45;
+  --button-bg: #5B49F0;
+  --button-hover-bg: #6D5CF5;
+  --default-button-bg: #5B49F0;
+  --default-button-hover-bg: #6D5CF5;
+  --close-button-bg: #3B3F63;
+  --close-button-hover-bg: #555A86;
+  --delete-button-bg: #E0465A;
+  --delete-button-hover-bg: #C9354A;
+  --object-tools-bg: #5B49F0;
+  --object-tools-hover-bg: #6D5CF5;
+  color-scheme: dark;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --kz-bg: #0F1020;
+    --kz-surface: #181A2E;
+    --kz-soft: #26234F;
+    --kz-text: #ECECF6;
+    --kz-muted: #A3A5C2;
+    --kz-border: #2B2E4A;
+    --kz-shadow: 0 1px 2px rgb(0 0 0 / .3);
+
+    --primary: #5B49F0;
+    --secondary: #5B49F0;
+    --primary-fg: #FFFFFF;
+    --body-fg: #ECECF6;
+    --body-bg: #181A2E;
+    --body-quiet-color: #A3A5C2;
+    --body-medium-color: #D4D5E6;
+    --body-loud-color: #FFFFFF;
+    --header-color: #D9D4FF;
+    --header-bg: #2A1F8F;
+    --breadcrumbs-fg: #A3A5C2;
+    --breadcrumbs-link-fg: #B9AFFF;
+    --breadcrumbs-bg: #1D1B3D;
+    --link-fg: #B9AFFF;
+    --link-hover-color: #D6D0FF;
+    --link-selected-fg: #B9AFFF;
+    --hairline-color: #2B2E4A;
+    --border-color: #3B3F63;
+    --error-fg: #FF8A96;
+    --darkened-bg: #0F1020;
+    --selected-bg: #26234F;
+    --selected-row: #221F45;
+    --button-bg: #5B49F0;
+    --button-hover-bg: #6D5CF5;
+    --default-button-bg: #5B49F0;
+    --default-button-hover-bg: #6D5CF5;
+    --close-button-bg: #3B3F63;
+    --close-button-hover-bg: #555A86;
+    --delete-button-bg: #E0465A;
+    --delete-button-hover-bg: #C9354A;
+    --object-tools-bg: #5B49F0;
+    --object-tools-hover-bg: #6D5CF5;
+    color-scheme: dark;
+  }
+}
+
+/* ---- page frame ---- */
+body { background: var(--kz-bg); }
+#header { padding: 12px 32px; box-shadow: 0 1px 0 rgb(0 0 0 / .08); }
+#site-name { font-weight: 700; font-size: 1.25rem; }
+#site-name a { display: inline-flex; align-items: center; gap: .55rem; }
+.kz-logo { width: 30px; height: 30px; border-radius: 8px; }
+#user-tools { font-size: .75rem; letter-spacing: .02em; }
+div.breadcrumbs { padding: 10px 32px; border-bottom: 1px solid var(--kz-border); }
+#content { padding: 24px 32px; }
+#content h1 { font-weight: 700; font-size: 1.5rem; color: var(--kz-text); }
+
+/* Rounded cards instead of flat boxes. */
+.module, #content-related, .inline-group, fieldset.module {
+  background: var(--kz-surface); border: 1px solid var(--kz-border); border-radius: 12px;
+  overflow: hidden; box-shadow: var(--kz-shadow);
+}
+.module h2, .module caption, .inline-group h2 {
+  background: var(--kz-soft); color: var(--kz-text); font-weight: 650;
+  padding: 10px 14px; font-size: .8125rem; letter-spacing: .01em; text-transform: none;
+}
+.module caption a, .module h2 a,
+.module caption a.section:link, .module caption a.section:visited { color: var(--kz-text); }
+thead th { background: var(--kz-bg); }
+#changelist .actions, #changelist-filter, #changelist-search-form { border-radius: 10px; }
+#changelist-filter { border: 1px solid var(--kz-border); background: var(--kz-surface); }
+#changelist-filter h2 { background: var(--kz-soft); color: var(--kz-text); }
+input[type=submit], input[type=button], .button, .submit-row input, a.button,
+.object-tools a:link, .object-tools a:visited { border-radius: 8px; }
+input[type=text], input[type=search], input[type=password], input[type=email], input[type=number],
+input[type=url], textarea, select, .vTextField { border-radius: 8px; border-color: var(--border-color); }
+.submit-row { border-radius: 12px; border: 1px solid var(--kz-border); }
+ul.messagelist li { border-radius: 10px; margin-bottom: 8px; }
+#nav-sidebar { background: var(--kz-bg); }
+#nav-sidebar .module { box-shadow: none; }
+
+/* ---- language switch in the header ---- */
+.admin-lang { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgb(255 255 255 / .16); vertical-align: middle; }
 .admin-lang button {
-  background: none; border: 0; padding: 0 .15rem; cursor: pointer;
-  font: inherit; color: var(--header-link-color); text-decoration: underline;
+  background: none; border: 0; padding: 2px 9px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-weight: 600; color: var(--header-link-color);
 }
-.admin-lang button[aria-current="true"] { text-decoration: none; font-weight: 700; cursor: default; opacity: 1; }
+.admin-lang button:hover { background: rgb(255 255 255 / .18); }
+.admin-lang button[aria-current="true"] { background: var(--header-link-color); color: var(--header-bg); cursor: default; }
 
-.kz-dashboard { margin-bottom: 1.5rem; }
-.kz-cards {
-  display: grid; gap: .75rem; grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-}
+/* ---- dashboard (templates/admin/kararsizim_index.html) ---- */
+/* Django pins the dashboard to 600px (base.css ".dashboard #content"); use the full width. */
+body.dashboard #content { width: auto; max-width: 1440px; }
+.kz-dashboard { display: flex; flex-direction: column; gap: 20px; margin-bottom: 28px; }
+.kz-cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
 .kz-card {
-  display: flex; flex-direction: column; gap: .15rem; padding: .85rem 1rem;
-  border: 1px solid var(--hairline-color); border-radius: 6px; background: var(--darkened-bg);
-  color: var(--body-fg); text-decoration: none;
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 16px 18px 14px;
+  background: var(--kz-surface); border: 1px solid var(--kz-border); border-radius: 14px;
+  color: var(--kz-text); box-shadow: var(--kz-shadow); transition: transform .15s ease, border-color .15s ease;
 }
 /* #content-main outweighs base.css's a:not(#header a, ...) underline rule. */
 #content-main .kz-dashboard a.kz-card { text-decoration: none; }
-.kz-card:hover, .kz-card:focus-visible { border-color: var(--primary); }
+.kz-card:hover, .kz-card:focus-visible { border-color: var(--primary); transform: translateY(-2px); }
+.kz-icon {
+  display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 8px;
+  border-radius: 10px; background: var(--kz-soft); font-size: 1.1rem;
+}
+.kz-num { font-size: 1.9rem; font-weight: 750; line-height: 1.1; color: var(--kz-text); font-variant-numeric: tabular-nums; }
+.kz-label { font-weight: 600; color: var(--kz-text); }
+.kz-sub { font-size: .75rem; color: var(--kz-muted); }
 .kz-card.kz-alert { border-color: var(--error-fg); }
 .kz-card.kz-alert .kz-num { color: var(--error-fg); }
-.kz-num { font-size: 1.6rem; font-weight: 700; line-height: 1.1; }
-.kz-label { font-weight: 600; }
-.kz-sub { font-size: .75rem; color: var(--body-quiet-color); }
-.kz-note { color: var(--body-quiet-color); margin: .75rem 0 1rem; }
-.kz-lists {
-  display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+.kz-note {
+  margin: 0; padding: 10px 14px; border-radius: 10px; background: var(--kz-surface);
+  border: 1px solid var(--kz-border); color: var(--kz-muted); font-size: .8125rem;
 }
+.kz-lists { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: start; }
 .kz-lists .module { margin: 0; }
-.kz-dashboard ul.kz-list { list-style: none; margin: 0; padding: .25rem .75rem .5rem; }
-.kz-dashboard ul.kz-list li { list-style: none; margin: 0; padding: .4rem 0; border-bottom: 1px solid var(--hairline-color); display: flex; flex-direction: column; }
+.kz-dashboard ul.kz-list { list-style: none; margin: 0; padding: 4px 14px 8px; }
+.kz-dashboard ul.kz-list li {
+  list-style: none; margin: 0; padding: 9px 0; border-bottom: 1px solid var(--kz-border);
+  display: flex; flex-direction: column; gap: 2px; overflow: hidden; text-overflow: ellipsis;
+}
 .kz-dashboard ul.kz-list li:last-child { border-bottom: 0; }
-.kz-empty { padding: .5rem .75rem; margin: 0; color: var(--body-quiet-color); }
+.kz-list .mini { color: var(--kz-muted); }
+.kz-empty { padding: 14px; margin: 0; color: var(--kz-muted); }
+.kz-section-title { margin: 0 0 12px; font-size: 1rem; font-weight: 700; color: var(--kz-text); }
+.kz-apps { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); align-items: start; }
+.kz-apps .module { margin: 0; }
+.kz-apps .module table { width: 100%; }
+.kz-apps .module th, .kz-apps .module td { padding: 9px 14px; }
+
+/* Long texts in change lists get room instead of one word per line. */
+#result_list .field-question, #result_list .field-short_text, #result_list .field-target_text { min-width: 16rem; }

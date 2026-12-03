@@ -14,8 +14,8 @@ class HealthTests(TestCase):
     url = "/saglik/"
 
     def test_queries_the_database_and_says_ok(self):
-        # One keep-alive query plus the two clean-up deletes.
-        with self.assertNumQueries(3):
+        # One keep-alive query plus the three clean-up deletes.
+        with self.assertNumQueries(4):
             resp = self.client.get(self.url)
         self.assertEqual(resp.status_code, 200)
         self.assertEqual(resp.json(), {"ok": True})

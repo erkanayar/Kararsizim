@@ -20,6 +20,10 @@ from django.views.decorators.http import require_POST
 ADMIN_LANGUAGE_SESSION_KEY = "admin_language"
 ADMIN_LANGUAGES = [("tr", "Türkçe"), ("en", "English")]
 DASHBOARD_LIST_SIZE = 5
+# Django keeps a row per admin change, with the object's name (a comment's
+# start, a poll question, @username), forever. The daily /saglik/ cron deletes
+# older rows; the privacy page states this period.
+ADMIN_LOG_RETENTION = timedelta(days=90)
 
 
 def admin_language(request):
@@ -51,6 +55,14 @@ class AdminLanguageMiddleware:
             response = self.get_response(request)
         response.headers.setdefault("Content-Language", lang)
         return response
+
+
+def prune_admin_log(now=None):
+    """Delete admin history rows older than ADMIN_LOG_RETENTION."""
+    from django.contrib.admin.models import LogEntry
+
+    cutoff = (now or timezone.now()) - ADMIN_LOG_RETENTION
+    LogEntry.objects.filter(action_time__lt=cutoff).delete()
 
 
 def dashboard_stats(now=None):
@@ -107,6 +119,37 @@ def dashboard_stats(now=None):
             .order_by("-created_at")[:DASHBOARD_LIST_SIZE]
         ),
     }
+
+
+class VotesFollowOnDeleteMixin:
+    """For admins whose objects own votes (users, polls).
+
+    Votes have no delete permission of their own (they are read only), which
+    would block deleting their poll or account: Django lists every cascaded
+    object and refuses when one type is not deletable. Votes always go with
+    their poll or account, so that check is dropped for them. The confirmation
+    page also lists them only as a count ("Oylar: 12"), never one by one with a
+    link, so it can't reveal who chose what.
+    """
+
+    def get_deleted_objects(self, objs, request):
+        from polls.models import Vote
+
+        deleted, counts, perms_needed, protected = super().get_deleted_objects(objs, request)
+        vote_label = str(Vote._meta.verbose_name)
+        prefix = f"{vote_label[:1].upper()}{vote_label[1:]}: "
+
+        def without_votes(items):
+            kept = []
+            for item in items:
+                if isinstance(item, list):
+                    kept.append(without_votes(item))
+                elif not str(item).startswith(prefix):
+                    kept.append(item)
+            return [i for i in kept if i != []]
+
+        perms_needed = {p for p in perms_needed if str(p) != vote_label}
+        return without_votes(deleted), counts, perms_needed, protected
 
 
 class KararsizimAdminSite(admin.AdminSite):

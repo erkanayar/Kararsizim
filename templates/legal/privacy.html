@@ -35,9 +35,9 @@
   <ul>
     <li><strong>Herkese açık:</strong> kullanıcı adın, avatarın, profil yazın ve açtığın anketler.</li>
     <li><strong>Yorumlar:</strong> o ankette oy kullananlara, anketin sahibine ve kapanmış anketlerde herkese görünür.</li>
-    <li><strong>Oyların:</strong> kimin hangi seçeneğe oy verdiği hiçbir yerde gösterilmez. Yalnızca toplam sonuçlar görünür.</li>
+    <li><strong>Oyların:</strong> kimin hangi seçeneğe oy verdiği hiçbir yerde gösterilmez, yönetim panelinde de. Yalnızca toplam sonuçlar görünür.</li>
     <li><strong>E-posta adresin:</strong> sitenin hiçbir sayfasında gösterilmez.</li>
-    <li><strong>Site yöneticisi:</strong> yönetim panelinde hesapları (e-posta adresleri dahil), anketleri, oyları (kimin hangi seçeneği seçtiği dahil), yorumları, içerik bildirimlerini ve giriş kilitlerini görebilir. Bunları yalnızca siteyi işletmek, bildirilen içeriği incelemek ve kötüye kullanımı önlemek için kullanır, kimseyle paylaşmaz.</li>
+    <li><strong>Site yöneticisi:</strong> yönetim panelinde hesapları (e-posta adresleri dahil), anketleri, yorumları, içerik bildirimlerini ve giriş kilitlerini görebilir. Oylardan yalnızca hangi ankette hangi seçeneğin ne zaman seçildiğini ve oyun bir üyeden mi misafirden mi geldiğini görür; kimin oy verdiğini görmez. Bunları yalnızca siteyi işletmek, bildirilen içeriği incelemek ve kötüye kullanımı önlemek için kullanır, kimseyle paylaşmaz.</li>
   </ul>
 
   <h2>5. Aktarım ve yurt dışı</h2>
@@ -54,6 +54,7 @@
     <li>Hesap bilgilerin ve içeriğin, hesabın silinene kadar saklanır. Bir anketi veya yorumu sildiğinde hemen kalıcı olarak silinir.</li>
     <li>Hesabını <a href="{% url 'account_settings' %}#hesabi-sil">Ayarlar</a> sayfasından istediğin zaman silebilirsin. O anda hesabın, anketlerin (aldıkları oy ve yorumlarla birlikte), verdiğin oylar, yorumların, bildirimlerin ve yaptığın içerik bildirimleri kalıcı olarak silinir. Silme işlemini doğrulamak için e-posta adresine tek bir bilgilendirme maili gönderilir, adresin ardından saklanmaz.</li>
     <li>Güvenlik amacıyla tutulan IP kayıtları ve adres özetleri 1 gün sonra silinmeye başlar; her gün çalışan otomatik temizlikle en geç 2 gün içinde silinir.</li>
+    <li>Yönetim panelinde yapılan değişikliklerin kaydı (örneğin silinen bir yorumun ilk kısmı, bir anketin sorusu veya bir kullanıcı adı) 90 gün sonra her gün çalışan otomatik temizlikle silinir.</li>
     <li>Barındırma sağlayıcısının sunucu kayıtları, sağlayıcının kendi süreleri boyunca (genelde birkaç gün) tutulur.</li>
   </ul>
 

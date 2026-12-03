@@ -8,13 +8,17 @@ from django.utils.translation import gettext as _g
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from config.admin_site import VotesFollowOnDeleteMixin
+
 from .models import LoginAttempt, User
 
 
 @admin.register(User)
-class CustomUserAdmin(UserAdmin):
+class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
+    # No e-mail column: addresses are found with the search box (e.g. for a
+    # KVKK request) and shown only on the account's own page.
     list_display = (
-        "username", "email", "email_verified", "is_active", "is_staff",
+        "username", "email_verified", "is_active", "is_staff",
         "poll_count", "comment_count", "last_login", "date_joined", "site_link",
     )
     list_filter = ("is_active", "email_verified", "is_staff", "date_joined")

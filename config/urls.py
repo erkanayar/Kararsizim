@@ -1,3 +1,4 @@
+from django.conf import settings
 from django.contrib import admin
 from django.templatetags.static import static
 from django.urls import include, path
@@ -13,7 +14,7 @@ urlpatterns = [
     path("gizlilik/", legal_page, {"page": "privacy"}, name="privacy"),
     path("kullanim-kosullari/", legal_page, {"page": "terms"}, name="terms"),
     path("iletisim/", legal_page, {"page": "contact"}, name="contact"),
-    path("admin/", admin.site.urls),
+    path(settings.ADMIN_URL_PATH, admin.site.urls),
     path("", include("accounts.urls")),
     path("", include("polls.urls")),
 ]

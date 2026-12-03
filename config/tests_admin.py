@@ -256,6 +256,25 @@ class UserAdminTests(AdminTestCase):
         self.assertEqual((row._poll_count, row._comment_count), (1, 2))
         self.assertContains(response, reverse("user_polls", args=["yazar"]))
 
+    def test_list_has_no_email_column_but_search_finds_by_email(self):
+        make_user("arananhesap")
+        listing = self.client.get(self.url)
+        self.assertNotContains(listing, "arananhesap@example.com")
+        found = self.client.get(self.url, {"q": "arananhesap@example.com"}).context["cl"].result_list
+        self.assertEqual([u.username for u in found], ["arananhesap"])
+
+    def test_deleting_a_user_who_voted_works(self):
+        voter = make_user("secmen")
+        poll = make_poll(make_user("yazar"))
+        vote = Vote.objects.create(poll=poll, choice=poll.choices.first(), user=voter)
+        url = reverse("admin:accounts_user_delete", args=[voter.pk])
+        page = self.client.get(url)
+        self.assertFalse(page.context["perms_lacking"])
+        self.assertNotContains(page, reverse("admin:polls_vote_change", args=[vote.pk]))
+        self.client.post(url, {"post": "yes"})
+        self.assertFalse(User.objects.filter(pk=voter.pk).exists())
+        self.assertFalse(Vote.objects.exists())
+
     def test_staff_without_superuser_cannot_act(self):
         """Actions follow Django's permissions: plain staff with no rights get nothing."""
         helper = make_user("yardimci", is_staff=True)
@@ -321,22 +340,40 @@ class PollAdminTests(AdminTestCase):
             ["Kapanmış soru?"],
         )
 
-    def test_edit_question_and_option_text(self):
-        poll = make_poll(self.author, "Kufurlu soru burada?")
+    def test_only_the_end_time_can_be_changed(self):
+        """The author's words are never rewritten in the admin (they would still
+        show under the author's name and change what earlier votes meant)."""
+        poll = make_poll(self.author, "Asıl soru burada?")
         first, second = poll.choices.all()
         url = reverse("admin:polls_poll_change", args=[poll.pk])
         response = self.client.post(url, {
-            "question": "Temizlenmiş soru?", "description": "", "ends_at_0": "", "ends_at_1": "",
+            "question": "Başka soru?", "description": "eklendi",
+            "ends_at_0": "2030-01-01", "ends_at_1": "12:00:00",
             "choices-TOTAL_FORMS": "2", "choices-INITIAL_FORMS": "2",
             "choices-MIN_NUM_FORMS": "0", "choices-MAX_NUM_FORMS": "1000",
-            "choices-0-id": first.pk, "choices-0-poll": poll.pk, "choices-0-text": "Temiz şık",
+            "choices-0-id": first.pk, "choices-0-poll": poll.pk, "choices-0-text": "Başka şık",
             "choices-1-id": second.pk, "choices-1-poll": poll.pk, "choices-1-text": second.text,
         })
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response.status_code, 302, response.context and [
+            response.context["adminform"].form.errors,
+            [f.errors for f in response.context["inline_admin_formsets"][0].formset]])
         poll.refresh_from_db()
         first.refresh_from_db()
-        self.assertEqual((poll.question, first.text), ("Temizlenmiş soru?", "Temiz şık"))
-        self.assertEqual(poll.author, self.author)  # read-only in the form
+        self.assertEqual((poll.question, poll.description, first.text), ("Asıl soru burada?", "", "Sinema"))
+        self.assertEqual(poll.ends_at.year, 2030)
+
+    def test_deleting_a_poll_with_votes_works_and_lists_no_votes(self):
+        poll = make_poll(self.author)
+        voter = make_user("secmen")
+        vote = Vote.objects.create(poll=poll, choice=poll.choices.first(), user=voter)
+        url = reverse("admin:polls_poll_delete", args=[poll.pk])
+        page = self.client.get(url)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, reverse("admin:polls_vote_change", args=[vote.pk]))  # no per-vote links
+        self.assertFalse(page.context["perms_lacking"])
+        self.client.post(url, {"post": "yes"})
+        self.assertFalse(Poll.objects.exists())
+        self.assertFalse(Vote.objects.exists())
 
     def test_cannot_add_polls_or_options_here(self):
         self.assertEqual(self.client.get(reverse("admin:polls_poll_add")).status_code, 403)
@@ -371,6 +408,24 @@ class VoteAdminTests(AdminTestCase):
         response = self.client.get(reverse("admin:polls_vote_changelist"), {"veren": "misafir"})
         self.assertEqual([v.user_id for v in response.context["cl"].result_list], [None])
         self.assertContains(response, "Misafir")
+
+    def test_voters_are_never_shown_or_searchable(self):
+        """Who chose what is shown to nobody, the admin included (privacy page)."""
+        author = make_user("yazar")
+        poll = make_poll(author, "Gizli oylama mı?")
+        vote = Vote.objects.create(poll=poll, choice=poll.choices.first(), user=author)
+        token_vote = Vote.objects.create(poll=poll, choice=poll.choices.last(), voter_token="z" * 32)
+        url = reverse("admin:polls_vote_changelist")
+        listing = self.client.get(url)
+        self.assertContains(listing, "Üye")
+        self.assertNotContains(listing, "yazar")
+        self.assertNotContains(listing, "z" * 32)
+        self.assertNotContains(self.client.get(reverse("admin:polls_vote_change", args=[vote.pk])), "yazar")
+        self.assertEqual(list(self.client.get(url, {"q": "yazar"}).context["cl"].result_list), [])
+        for lookup in ({"user": author.pk}, {"user__id__exact": author.pk}, {"user__username": "yazar"},
+                       {"voter_token": token_vote.voter_token}):
+            with self.subTest(lookup=lookup):
+                self.assertEqual(self.client.get(url, lookup).status_code, 400)
 
 
 class ReportAdminTests(AdminTestCase):
@@ -428,16 +483,20 @@ class ReportAdminTests(AdminTestCase):
 
 
 class CommentAdminTests(AdminTestCase):
-    def test_edit_text_but_not_author_or_poll(self):
+    def test_comments_are_view_and_delete_only(self):
         author = make_user("yazar")
         poll = make_poll(author)
         comment = Comment.objects.create(poll=poll, author=author, text="Ham metin")
         url = reverse("admin:polls_comment_change", args=[comment.pk])
-        response = self.client.post(url, {"text": "Düzeltilmiş metin", "author": self.admin.pk})
-        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.client.get(url).status_code, 200)
+        self.client.post(url, {"text": "Değiştirilmiş metin"})
         comment.refresh_from_db()
-        self.assertEqual((comment.text, comment.author), ("Düzeltilmiş metin", author))
+        self.assertEqual(comment.text, "Ham metin")
         self.assertEqual(self.client.get(reverse("admin:polls_comment_add")).status_code, 403)
+        action(self.client, reverse("admin:polls_comment_changelist"), "delete_selected", [comment])
+        self.client.post(reverse("admin:polls_comment_changelist"), {
+            "action": "delete_selected", "_selected_action": [comment.pk], "post": "yes"})
+        self.assertFalse(Comment.objects.exists())
 
 
 class LoginAttemptAdminTests(AdminTestCase):
@@ -456,3 +515,19 @@ class LoginAttemptAdminTests(AdminTestCase):
         action(self.client, url, "unlock", LoginAttempt.objects.filter(key=ip))
         self.assertFalse(LoginAttempt.objects.exists())
         self.assertEqual(visitor.post(reverse("login"), credentials).status_code, 302)
+
+
+class AdminLogRetentionTests(AdminTestCase):
+    def test_daily_cron_deletes_old_admin_history(self):
+        from django.contrib.admin.models import CHANGE, LogEntry
+        from django.contrib.contenttypes.models import ContentType
+
+        poll = make_poll(make_user("yazar"))
+        ct = ContentType.objects.get_for_model(Poll)
+        old = LogEntry.objects.create(user=self.admin, content_type=ct, object_id=str(poll.pk),
+                                      object_repr=poll.question, action_flag=CHANGE)
+        LogEntry.objects.filter(pk=old.pk).update(action_time=timezone.now() - timedelta(days=91))
+        recent = LogEntry.objects.create(user=self.admin, content_type=ct, object_id=str(poll.pk),
+                                         object_repr=poll.question, action_flag=CHANGE)
+        self.assertEqual(self.client.get(reverse("health")).status_code, 200)
+        self.assertEqual(list(LogEntry.objects.values_list("pk", flat=True)), [recent.pk])

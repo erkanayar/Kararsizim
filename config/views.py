@@ -11,6 +11,8 @@ from django.shortcuts import render
 from accounts import throttle
 from polls.models import Poll
 
+from .admin_site import prune_admin_log
+
 logger = logging.getLogger(__name__)
 
 
@@ -36,6 +38,8 @@ def health(request):
         # Also the daily clean-up of security counters (IPs, hashed addresses),
         # see the retention section of the privacy page.
         throttle.prune_old()
+        # And of the admin's change history (kept 90 days, privacy page).
+        prune_admin_log()
     except Exception:
         logger.exception("Health check could not reach the database")
         return JsonResponse({"ok": False}, status=503)

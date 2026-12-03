@@ -2,6 +2,7 @@
 import base64
 import hashlib
 import os
+import re
 from email.utils import parseaddr
 import sys
 from pathlib import Path
@@ -158,6 +159,14 @@ TRUST_X_FORWARDED_FOR = any(
 # Optional: when set (also in Vercel), the daily /saglik/ cron call must carry
 # it as "Authorization: Bearer <secret>", which Vercel adds by itself.
 CRON_SECRET = os.environ.get("CRON_SECRET", "")
+
+# Where the admin lives. "admin/" is the first address bots try, so production
+# sets DJANGO_ADMIN_PATH to something hard to guess (letters, digits, - and _).
+# The login lockout protects it either way.
+_admin_path = os.environ.get("DJANGO_ADMIN_PATH", "").strip().strip("/")
+ADMIN_URL_PATH = (
+    f"{_admin_path}/" if re.fullmatch(r"[A-Za-z0-9_-]{1,64}", _admin_path) else "admin/"
+)
 
 # A user may open a new poll only this long after their previous one (5 minutes).
 POLL_COOLDOWN_SECONDS = 5 * 60

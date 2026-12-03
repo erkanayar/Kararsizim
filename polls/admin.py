@@ -8,6 +8,8 @@ from django.utils.translation import gettext as _g
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
+from config.admin_site import VotesFollowOnDeleteMixin
+
 from .models import Choice, Comment, Poll, Report, Vote
 
 
@@ -20,13 +22,14 @@ def _open_q(now):
 
 
 class ChoiceInline(admin.TabularInline):
-    """Option texts can be corrected; adding or removing options would change a
-    running vote (deleting one deletes its votes), so neither is offered."""
+    """Options with their vote counts, read only: changing an option's text
+    would change what earlier voters chose, and adding or removing one would
+    change a running vote (deleting one deletes its votes)."""
 
     model = Choice
     extra = 0
     fields = ("text", "order", "vote_count")
-    readonly_fields = ("order", "vote_count")
+    readonly_fields = fields
     can_delete = False
 
     def has_add_permission(self, request, obj=None):
@@ -57,7 +60,7 @@ class PollStatusFilter(admin.SimpleListFilter):
 
 
 @admin.register(Poll)
-class PollAdmin(admin.ModelAdmin):
+class PollAdmin(VotesFollowOnDeleteMixin, admin.ModelAdmin):
     list_display = (
         "question", "author", "status", "vote_count", "comment_count", "report_count",
         "created_at", "ends_at", "site_link",
@@ -66,7 +69,11 @@ class PollAdmin(admin.ModelAdmin):
     search_fields = ("question", "author__username")
     list_select_related = ("author",)
     date_hierarchy = "created_at"
-    readonly_fields = ("author", "created_at")
+    # The author's words are never rewritten here (they would still appear
+    # under the author's name, and a changed question changes what earlier
+    # votes meant): a poll that breaks the rules is closed or deleted instead.
+    # Only the end time can be changed.
+    readonly_fields = ("question", "description", "author", "created_at")
     fields = ("question", "description", "author", "created_at", "ends_at")
     inlines = [ChoiceInline]
     actions = ["close_now", "reopen"]
@@ -143,15 +150,24 @@ class VoterTypeFilter(admin.SimpleListFilter):
 
 @admin.register(Vote)
 class VoteAdmin(admin.ModelAdmin):
-    """Read only: results must never be edited by hand."""
+    """Read only, and anonymous: results must never be edited by hand, and who
+    chose what is shown to nobody, the admin included (privacy page, section 4).
+    Only "member" or "guest" is shown; filtering or searching by voter is refused."""
 
     list_display = ("poll", "choice", "voter", "created_at")
     list_filter = (VoterTypeFilter, "created_at")
-    search_fields = ("poll__question", "user__username")
-    list_select_related = ("poll", "choice", "user")
+    search_fields = ("poll__question",)
+    list_select_related = ("poll", "choice")
     date_hierarchy = "created_at"
     fields = ("poll", "choice", "voter", "created_at")
     readonly_fields = fields
+
+    def lookup_allowed(self, lookup, value, request=None):
+        # Hand-written URLs such as ?user=5 or ?voter_token=... would list one
+        # person's choices; Django then answers 400 (DisallowedModelAdminLookup).
+        if lookup.split("__")[0] in ("user", "voter_token"):
+            return False
+        return super().lookup_allowed(lookup, value, request)
 
     def has_add_permission(self, request):
         return False
@@ -164,7 +180,7 @@ class VoteAdmin(admin.ModelAdmin):
 
     @admin.display(description=_("oy veren"))
     def voter(self, obj):
-        return obj.user.username if obj.user_id else _g("Misafir")
+        return _g("Üye") if obj.user_id else _g("Misafir")
 
 
 @admin.register(Comment)
@@ -173,12 +189,16 @@ class CommentAdmin(admin.ModelAdmin):
     list_filter = ("created_at",)
     search_fields = ("text", "author__username", "poll__question")
     list_select_related = ("author", "poll")
-    raw_id_fields = ("poll", "author")
-    readonly_fields = ("poll", "author", "created_at")
-    fields = ("poll", "author", "created_at", "text")
+    readonly_fields = ("poll", "author", "created_at", "text")
+    fields = readonly_fields
     date_hierarchy = "created_at"
 
+    # View and delete only: an edited comment would still appear under its
+    # author's name, so one that breaks the rules is deleted, not rewritten.
     def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
         return False
 
     def get_queryset(self, request):

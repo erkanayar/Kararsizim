@@ -1,0 +1,1 @@
+{# Small avatar for admin lists. Needs: u (a user). Decorative: the name is always shown next to it. #}{% if u.avatar_path %}<img class="kz-avatar kz-avatar-sm" src="{% asset u.avatar_path %}" alt="" width="34" height="34">{% else %}<span class="kz-avatar kz-avatar-sm kz-avatar-initial" aria-hidden="true">{{ u.username|first|upper }}</span>{% endif %}

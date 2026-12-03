@@ -65,6 +65,70 @@ def prune_admin_log(now=None):
     LogEntry.objects.filter(action_time__lt=cutoff).delete()
 
 
+def restricted_users(now, limit=DASHBOARD_LIST_SIZE * 2):
+    """Accounts that cannot log in now (banned or closed), with `.state` / `.until` set."""
+    from accounts.models import User
+
+    rows = list(
+        User.objects.filter(Q(is_active=False) | Q(banned_until__gt=now))
+        .order_by("-is_active", "banned_until", "-date_joined")[:limit]
+    )
+    return with_status(rows, now)
+
+
+def with_status(users, now):
+    """Set `.state` ("active" | "banned" | "closed") and `.until` on each user."""
+    from accounts import moderation
+
+    for u in users:
+        u.state, u.until = moderation.status(u, now)
+    return users
+
+
+# The home page groups the models into a few plain sections (icon, short help).
+# Only models the admin may see are listed (from AdminSite.get_app_list).
+DASHBOARD_SECTIONS = [
+    (_("Moderasyon"), _("Şikâyetleri incele, kural dışı içeriği kaldır."), [
+        ("polls", "report", "🚩", _("Bildirilen anket ve yorumlar; incele, sil ya da yazanı engelle.")),
+        ("polls", "comment", "💬", _("Tüm yorumlar; yalnızca görüntülenir ve silinir.")),
+    ]),
+    (_("İçerik"), _("Anketler ve verilen oylar."), [
+        ("polls", "poll", "📊", _("Anketleri kapat, yeniden aç ya da sil. Metinler değiştirilemez.")),
+        ("polls", "vote", "🗳️", _("Oy kayıtları; kimin neyi seçtiği hiçbir yerde gösterilmez.")),
+    ]),
+    (_("Hesaplar ve güvenlik"), _("Kullanıcılar, engeller ve giriş kilitleri."), [
+        ("accounts", "user", "👤", _("Hesapları gör, engelle, kapat ya da yeniden aç.")),
+        ("accounts", "loginattempt", "🔒", _("Hatalı parola yüzünden kilitlenen IP'ler; erken aç.")),
+    ]),
+]
+
+
+def dashboard_sections(app_list):
+    """DASHBOARD_SECTIONS filled with the visible models' names and URLs."""
+    models = {
+        (app["app_label"], m["object_name"].lower()): m
+        for app in app_list for m in app["models"]
+    }
+    sections, used = [], set()
+    for title, help_text, entries in DASHBOARD_SECTIONS:
+        items = []
+        for app_label, model, icon, desc in entries:
+            m = models.get((app_label, model))
+            if m:
+                used.add((app_label, model))
+                items.append({"name": m["name"], "url": m.get("admin_url"), "add_url": m.get("add_url"),
+                              "icon": icon, "desc": desc})
+        if items:
+            sections.append({"title": title, "help": help_text, "items": items})
+    rest = [
+        {"name": m["name"], "url": m.get("admin_url"), "add_url": m.get("add_url"), "icon": "📁", "desc": ""}
+        for key, m in models.items() if key not in used
+    ]
+    if rest:
+        sections.append({"title": _("Diğer"), "help": "", "items": rest})
+    return sections
+
+
 def dashboard_stats(now=None):
     """Numbers and short lists for the admin home page (a fixed number of queries)."""
     from accounts.models import LoginAttempt, User
@@ -114,7 +178,9 @@ def dashboard_stats(now=None):
             Report.objects.select_related("reporter", "poll", "comment", "comment__poll")
             .order_by("-created_at")[:DASHBOARD_LIST_SIZE]
         ),
-        "latest_users": list(User.objects.order_by("-date_joined")[:DASHBOARD_LIST_SIZE]),
+        "latest_users": with_status(list(User.objects.order_by("-date_joined")[:DASHBOARD_LIST_SIZE]), now),
+        # Banned first (soonest end first), then closed accounts: who is kept out right now.
+        "restricted_users": restricted_users(now),
         "latest_polls": list(
             Poll.objects.select_related("author").annotate(vote_count=Count("votes"))
             .order_by("-created_at")[:DASHBOARD_LIST_SIZE]
@@ -172,7 +238,11 @@ class KararsizimAdminSite(admin.AdminSite):
         return context
 
     def index(self, request, extra_context=None):
-        extra_context = {**(extra_context or {}), "stats": dashboard_stats()}
+        extra_context = {
+            **(extra_context or {}),
+            "stats": dashboard_stats(),
+            "sections": dashboard_sections(self.get_app_list(request)),
+        }
         return super().index(request, extra_context)
 
     def set_language(self, request):

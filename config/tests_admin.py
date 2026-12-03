@@ -4,6 +4,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from django.conf import settings
+from django.contrib.auth.models import Permission
 from django.contrib.auth import get_user_model
 from django.test import TestCase
 from django.urls import reverse
@@ -209,8 +210,32 @@ class DashboardTests(AdminTestCase):
             poll = make_poll(author, f"Soru numarası {i}?")
             Report.objects.create(reporter=self.admin, poll=poll, reason="spam")
         self.client.get(reverse("admin:index"))  # warm up session/content types
-        with self.assertNumQueries(12):
+        with self.assertNumQueries(13):
             self.client.get(reverse("admin:index"))
+
+    def test_banned_and_closed_accounts_are_listed(self):
+        banned = make_user("cezali")
+        moderation.ban(banned, 3, reason="Spam paylaşımı <b>yasak</b>")
+        make_user("kapanmis", is_active=False)
+        make_user("temiz")
+        response = self.client.get(reverse("admin:index"))
+        names = [u.username for u in response.context["stats"]["restricted_users"]]
+        self.assertEqual(names, ["cezali", "kapanmis"])
+        self.assertContains(response, "Engelli ve kapalı hesaplar")
+        self.assertContains(response, "tarihine kadar engelli")
+        self.assertContains(response, "&lt;b&gt;yasak&lt;/b&gt;")  # reason is escaped
+        self.assertContains(response, reverse("admin:accounts_user_change", args=[banned.pk]))
+        self.assertNotContains(response, "cezali@example.com")
+
+    def test_sections_follow_permissions(self):
+        response = self.client.get(reverse("admin:index"))
+        titles = [str(s["title"]) for s in response.context["sections"]]
+        self.assertEqual(titles, ["Moderasyon", "İçerik", "Hesaplar ve güvenlik"])
+        viewer = make_user("izleyici", is_staff=True)
+        viewer.user_permissions.add(Permission.objects.get(codename="view_poll"))
+        self.client.force_login(viewer)
+        sections = self.client.get(reverse("admin:index")).context["sections"]
+        self.assertEqual([[str(i["name"]) for i in s["items"]] for s in sections], [["Anketler"]])
 
 
 class UserAdminTests(AdminTestCase):

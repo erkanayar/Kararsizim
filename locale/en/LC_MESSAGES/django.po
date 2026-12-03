@@ -585,3 +585,103 @@ msgstr "ban reason"
 
 msgid "Şikâyetlere göre hazır yazıldı; istersen değiştir. Boş bırakırsan genel bir sebep yazılır. E-posta gönderilmez."
 msgstr "Pre-filled from the reports (in Turkish, as the person sees it); change it if you like. Left empty, a general reason is used. No e-mail is sent."
+
+# Admin home page (redesign 2026-12-03).
+msgid "Merhaba @%(name)s"
+msgstr "Hello @%(name)s"
+
+msgid "Bekleyen işler üstte, sitenin durumu ve son hareketler altta. Bir bölüme gitmek için «Yönetim bölümleri» listesini kullan."
+msgstr "Open tasks at the top, the site's numbers and recent activity below. Use the «Sections» list to go to a section."
+
+msgid "Şikâyetleri incele"
+msgstr "Review reports"
+
+msgid "Dikkat bekleyenler"
+msgstr "Needs attention"
+
+msgid "Bekleyen şikâyet"
+msgstr "Pending reports"
+
+msgid "Geçici engelli hesap"
+msgstr "Temporarily banned"
+
+msgid "Kapalı hesap"
+msgstr "Closed accounts"
+
+msgid "Kilitli IP"
+msgstr "Locked IPs"
+
+msgid "E-postası doğrulanmamış"
+msgstr "E-mail not verified"
+
+msgid "Site istatistikleri"
+msgstr "Site statistics"
+
+msgid "misafir oyu: %(g)s"
+msgstr "guest votes: %(g)s"
+
+msgid "Tümü"
+msgstr "All"
+
+msgid "Engelli ve kapalı hesaplar"
+msgstr "Banned and closed accounts"
+
+msgid "Engelliler"
+msgstr "Banned"
+
+msgid "Kapalılar"
+msgstr "Closed"
+
+msgid "%(d)s tarihine kadar engelli"
+msgstr "banned until %(d)s"
+
+msgid "Yönet"
+msgstr "Manage"
+
+msgid "Engelli ya da kapalı hesap yok."
+msgstr "No banned or closed accounts."
+
+msgid "engelli"
+msgstr "banned"
+
+msgid "Yönetim bölümleri"
+msgstr "Sections"
+
+msgid "Görebileceğin bölüm yok."
+msgstr "There is no section you can see."
+
+msgid "Henüz bir işlem yapmadın."
+msgstr "You have not done anything yet."
+
+msgid "Moderasyon"
+msgstr "Moderation"
+
+msgid "Şikâyetleri incele, kural dışı içeriği kaldır."
+msgstr "Review reports, remove content that breaks the rules."
+
+msgid "Bildirilen anket ve yorumlar; incele, sil ya da yazanı engelle."
+msgstr "Reported polls and comments: review, delete or ban the author."
+
+msgid "Tüm yorumlar; yalnızca görüntülenir ve silinir."
+msgstr "All comments; they can only be viewed and deleted."
+
+msgid "Anketler ve verilen oylar."
+msgstr "Polls and the votes cast."
+
+msgid "Anketleri kapat, yeniden aç ya da sil. Metinler değiştirilemez."
+msgstr "Close, reopen or delete polls. Their texts cannot be changed."
+
+msgid "Oy kayıtları; kimin neyi seçtiği hiçbir yerde gösterilmez."
+msgstr "Vote records; who chose what is never shown anywhere."
+
+msgid "Hesaplar ve güvenlik"
+msgstr "Accounts and security"
+
+msgid "Kullanıcılar, engeller ve giriş kilitleri."
+msgstr "Users, bans and login locks."
+
+msgid "Hesapları gör, engelle, kapat ya da yeniden aç."
+msgstr "See accounts; ban, close or reopen them."
+
+msgid "Hatalı parola yüzünden kilitlenen IP'ler; erken aç."
+msgstr "IPs locked after wrong passwords; unlock early."

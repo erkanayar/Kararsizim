@@ -1,13 +1,61 @@
 {% extends "admin/index.html" %}
 {% load i18n log %}
-{# Admin home: what is happening on the site (config.admin_site.dashboard_stats), then the model list. Full width, no sidebar: the recent actions sit with the other lists. #}
+{# Admin home (config.admin_site): greeting, what needs attention, site numbers, recent activity, and the models grouped into sections (dashboard_sections). Full width, no Django sidebar. #}
 
 {% block coltype %}colM{% endblock %}
 {% block sidebar %}{% endblock %}
+{% block content_title %}{% endblock %}
 
 {% block content %}
-<div id="content-main">
-  <section class="kz-dashboard" aria-label="{% translate 'Sitede olan biten' %}">
+<div id="content-main" class="kz-home">
+
+  <header class="kz-hero">
+    <div>
+      <h1>{% blocktranslate with name=user.username %}Merhaba @{{ name }}{% endblocktranslate %}</h1>
+      <p class="kz-lead">{% translate "Bekleyen işler üstte, sitenin durumu ve son hareketler altta. Bir bölüme gitmek için «Yönetim bölümleri» listesini kullan." %}</p>
+    </div>
+    <div class="kz-hero-actions">
+      {% if stats.reports.total %}
+        <a class="kz-btn kz-btn-primary" href="{% url 'admin:polls_report_changelist' %}">🚩 {% translate "Şikâyetleri incele" %} <span class="kz-pill">{{ stats.reports.total }}</span></a>
+      {% endif %}
+    </div>
+  </header>
+
+  {# ---- needs attention ---- #}
+  <section class="kz-block" aria-labelledby="kz-attention-title">
+    <h2 class="kz-block-title" id="kz-attention-title">{% translate "Dikkat bekleyenler" %}</h2>
+    <div class="kz-attention">
+      <a class="kz-tile {% if stats.reports.total %}kz-tone-danger{% else %}kz-tone-calm{% endif %}" href="{% url 'admin:polls_report_changelist' %}">
+        <span class="kz-tile-icon" aria-hidden="true">🚩</span>
+        <span class="kz-tile-num">{{ stats.reports.total }}</span>
+        <span class="kz-tile-label">{% translate "Bekleyen şikâyet" %}</span>
+      </a>
+      <a class="kz-tile {% if stats.users.banned %}kz-tone-warn{% else %}kz-tone-calm{% endif %}" href="{% url 'admin:accounts_user_changelist' %}?hesap=engelli">
+        <span class="kz-tile-icon" aria-hidden="true">⏳</span>
+        <span class="kz-tile-num">{{ stats.users.banned }}</span>
+        <span class="kz-tile-label">{% translate "Geçici engelli hesap" %}</span>
+      </a>
+      <a class="kz-tile {% if stats.users.suspended %}kz-tone-danger{% else %}kz-tone-calm{% endif %}" href="{% url 'admin:accounts_user_changelist' %}?hesap=kapali">
+        <span class="kz-tile-icon" aria-hidden="true">⛔</span>
+        <span class="kz-tile-num">{{ stats.users.suspended }}</span>
+        <span class="kz-tile-label">{% translate "Kapalı hesap" %}</span>
+      </a>
+      <a class="kz-tile {% if stats.locked %}kz-tone-warn{% else %}kz-tone-calm{% endif %}" href="{% url 'admin:accounts_loginattempt_changelist' %}?kilit=var">
+        <span class="kz-tile-icon" aria-hidden="true">🔒</span>
+        <span class="kz-tile-num">{{ stats.locked }}</span>
+        <span class="kz-tile-label">{% translate "Kilitli IP" %}</span>
+      </a>
+      <a class="kz-tile {% if stats.users.unverified %}kz-tone-info{% else %}kz-tone-calm{% endif %}" href="{% url 'admin:accounts_user_changelist' %}?email_verified__exact=0">
+        <span class="kz-tile-icon" aria-hidden="true">✉️</span>
+        <span class="kz-tile-num">{{ stats.users.unverified }}</span>
+        <span class="kz-tile-label">{% translate "E-postası doğrulanmamış" %}</span>
+      </a>
+    </div>
+  </section>
+
+  {# ---- site numbers ---- #}
+  <section class="kz-block" aria-labelledby="kz-stats-title">
+    <h2 class="kz-block-title" id="kz-stats-title">{% translate "Site istatistikleri" %}</h2>
     <div class="kz-cards">
       <a class="kz-card" href="{% url 'admin:accounts_user_changelist' %}">
         <span class="kz-icon" aria-hidden="true">👤</span>
@@ -26,6 +74,7 @@
         <span class="kz-num">{{ stats.votes.total }}</span>
         <span class="kz-label">{% blocktranslate count n=stats.votes.total %}oy{% plural %}oy{% endblocktranslate %}</span>
         <span class="kz-sub">{% blocktranslate with d=stats.votes.day w=stats.votes.week %}24 saatte {{ d }} · 7 günde {{ w }}{% endblocktranslate %}</span>
+        <span class="kz-sub">{% blocktranslate with g=stats.votes.guest %}misafir oyu: {{ g }}{% endblocktranslate %}</span>
       </a>
       <a class="kz-card" href="{% url 'admin:polls_comment_changelist' %}">
         <span class="kz-icon" aria-hidden="true">💬</span>
@@ -33,91 +82,167 @@
         <span class="kz-label">{% blocktranslate count n=stats.comments.total %}yorum{% plural %}yorum{% endblocktranslate %}</span>
         <span class="kz-sub">{% blocktranslate with n=stats.comments.week %}son 7 günde +{{ n }}{% endblocktranslate %}</span>
       </a>
-      <a class="kz-card{% if stats.reports.total %} kz-alert{% endif %}" href="{% url 'admin:polls_report_changelist' %}">
-        <span class="kz-icon" aria-hidden="true">🚩</span>
-        <span class="kz-num">{{ stats.reports.total }}</span>
-        <span class="kz-label">{% blocktranslate count n=stats.reports.total %}bekleyen şikâyet{% plural %}bekleyen şikâyet{% endblocktranslate %}</span>
-        <span class="kz-sub">{% blocktranslate with n=stats.reports.week %}son 7 günde {{ n }}{% endblocktranslate %}</span>
-      </a>
-      <a class="kz-card{% if stats.locked %} kz-alert{% endif %}" href="{% url 'admin:accounts_loginattempt_changelist' %}?kilit=var">
-        <span class="kz-icon" aria-hidden="true">🔒</span>
-        <span class="kz-num">{{ stats.locked }}</span>
-        <span class="kz-label">{% blocktranslate count n=stats.locked %}kilitli IP{% plural %}kilitli IP{% endblocktranslate %}</span>
-        <span class="kz-sub">{% translate "hatalı parola yüzünden" %}</span>
-      </a>
-    </div>
-    <p class="kz-note">
-      {% blocktranslate with v=stats.users.unverified b=stats.users.banned s=stats.users.suspended g=stats.votes.guest %}E-postası doğrulanmamış hesap: {{ v }} · geçici engelli: {{ b }} · kapalı hesap: {{ s }} · misafir oyu: {{ g }}{% endblocktranslate %}
-    </p>
-
-    <div class="kz-lists">
-      <div class="module">
-        <h2>{% translate "Son şikâyetler" %}</h2>
-        {% if stats.latest_reports %}
-          <ul class="kz-list">
-          {% for r in stats.latest_reports %}
-            <li>
-              <a href="{% if r.comment_id %}{% url 'admin:polls_report_review' 'yorum' r.comment_id %}{% else %}{% url 'admin:polls_report_review' 'anket' r.poll_id %}{% endif %}">{% if r.comment_id %}{% translate "Yorum" %}: {{ r.comment|truncatechars:50 }}{% else %}{% translate "Anket" %}: {{ r.poll|truncatechars:50 }}{% endif %}</a>
-              <span class="mini">{{ r.get_reason_display }} · {{ r.created_at|timesince }}</span>
-            </li>
-          {% endfor %}
-          </ul>
-        {% else %}
-          <p class="kz-empty">{% translate "Bekleyen şikâyet yok." %}</p>
-        {% endif %}
-      </div>
-      <div class="module">
-        <h2>{% translate "Son anketler" %}</h2>
-        {% if stats.latest_polls %}
-          <ul class="kz-list">
-          {% for p in stats.latest_polls %}
-            <li>
-              <a href="{% url 'admin:polls_poll_change' p.pk %}">{{ p.question|truncatechars:60 }}</a>
-              <span class="mini">@{{ p.author.username }} · {% blocktranslate count n=p.vote_count %}{{ n }} oy{% plural %}{{ n }} oy{% endblocktranslate %} · {{ p.created_at|timesince }}</span>
-            </li>
-          {% endfor %}
-          </ul>
-        {% else %}
-          <p class="kz-empty">{% translate "Henüz anket yok." %}</p>
-        {% endif %}
-      </div>
-      <div class="module">
-        <h2>{% translate "Son katılanlar" %}</h2>
-        {% if stats.latest_users %}
-          <ul class="kz-list">
-          {% for u in stats.latest_users %}
-            <li>
-              <a href="{% url 'admin:accounts_user_change' u.pk %}">@{{ u.username }}</a>
-              <span class="mini">{% if not u.is_active %}{% translate "kapalı" %} · {% elif not u.email_verified %}{% translate "doğrulanmamış" %} · {% endif %}{{ u.date_joined|timesince }}</span>
-            </li>
-          {% endfor %}
-          </ul>
-        {% else %}
-          <p class="kz-empty">{% translate "Henüz kullanıcı yok." %}</p>
-        {% endif %}
-      </div>
-      <div class="module" id="recent-actions-module">
-        <h2>{% translate 'My actions' %}</h2>
-        {% get_admin_log 5 as admin_log for_user user %}
-        {% if admin_log %}
-          <ul class="kz-list">
-          {% for entry in admin_log %}
-            <li>
-              {% if entry.is_deletion or not entry.get_admin_url %}<span>{{ entry.object_repr }}</span>{% else %}<a href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}
-              <span class="mini">{% if entry.is_addition %}{% translate 'Added:' %}{% elif entry.is_change %}{% translate 'Changed:' %}{% elif entry.is_deletion %}{% translate 'Deleted:' %}{% endif %} {% if entry.content_type %}{{ entry.content_type.name }}{% endif %} · {{ entry.action_time|timesince }}</span>
-            </li>
-          {% endfor %}
-          </ul>
-        {% else %}
-          <p class="kz-empty">{% translate 'None available' %}</p>
-        {% endif %}
-      </div>
     </div>
   </section>
 
-  <h2 class="kz-section-title">{% translate "Yönetilecek bölümler" %}</h2>
-  <div class="app-list kz-apps">
-    {% include "admin/app_list.html" with app_list=app_list show_changelinks=True %}
+  <div class="kz-layout">
+    <div class="kz-main">
+
+      {# ---- reports ---- #}
+      <section class="kz-panel">
+        <header class="kz-panel-head">
+          <h2>🚩 {% translate "Son şikâyetler" %}</h2>
+          <a class="kz-link" href="{% url 'admin:polls_report_changelist' %}">{% translate "Tümü" %} →</a>
+        </header>
+        {% if stats.latest_reports %}
+          <ul class="kz-rows">
+          {% for r in stats.latest_reports %}
+            <li class="kz-row">
+              <span class="kz-badge{% if r.comment_id %} kz-badge-yorum{% endif %}">{% if r.comment_id %}{% translate "Yorum" %}{% else %}{% translate "Anket" %}{% endif %}</span>
+              <span class="kz-row-main">
+                <a class="kz-row-title" href="{% if r.comment_id %}{% url 'admin:polls_report_review' 'yorum' r.comment_id %}{% else %}{% url 'admin:polls_report_review' 'anket' r.poll_id %}{% endif %}">{% if r.comment_id %}{{ r.comment|truncatechars:70 }}{% else %}{{ r.poll|truncatechars:70 }}{% endif %}</a>
+                <span class="kz-row-meta"><span class="kz-chip">{{ r.get_reason_display }}</span> {% blocktranslate with t=r.created_at|timesince %}{{ t }} önce{% endblocktranslate %}</span>
+              </span>
+            </li>
+          {% endfor %}
+          </ul>
+        {% else %}
+          <p class="kz-empty">✅ {% translate "Bekleyen şikâyet yok." %}</p>
+        {% endif %}
+      </section>
+
+      {# ---- banned and closed accounts ---- #}
+      <section class="kz-panel" id="engelli-hesaplar">
+        <header class="kz-panel-head">
+          <h2>⛔ {% translate "Engelli ve kapalı hesaplar" %}</h2>
+          <a class="kz-link" href="{% url 'admin:accounts_user_changelist' %}?hesap=engelli">{% translate "Engelliler" %}</a>
+          <a class="kz-link" href="{% url 'admin:accounts_user_changelist' %}?hesap=kapali">{% translate "Kapalılar" %}</a>
+        </header>
+        {% if stats.restricted_users %}
+          <ul class="kz-rows">
+          {% for u in stats.restricted_users %}
+            <li class="kz-row">
+              {% include "admin/includes/kz_avatar.html" with u=u %}
+              <span class="kz-row-main">
+                <a class="kz-row-title" href="{% url 'admin:accounts_user_change' u.pk %}">@{{ u.username }}</a>
+                <span class="kz-row-meta">
+                  {% if u.state == "banned" %}
+                    <span class="kz-status kz-status-banned">{% blocktranslate with d=u.until|date:"j F Y H:i" %}{{ d }} tarihine kadar engelli{% endblocktranslate %}</span>
+                  {% else %}
+                    <span class="kz-status kz-status-closed">{% translate "Kapalı" %}</span>
+                  {% endif %}
+                  {% if u.moderation_reason %}<span class="kz-reason" title="{{ u.moderation_reason }}">{{ u.moderation_reason|truncatechars:80 }}</span>{% endif %}
+                </span>
+              </span>
+              <a class="kz-btn kz-btn-sm" href="{% url 'admin:accounts_user_change' u.pk %}#kz-moderation">{% translate "Yönet" %}</a>
+            </li>
+          {% endfor %}
+          </ul>
+        {% else %}
+          <p class="kz-empty">✅ {% translate "Engelli ya da kapalı hesap yok." %}</p>
+        {% endif %}
+      </section>
+
+      <div class="kz-split">
+        {# ---- latest polls ---- #}
+        <section class="kz-panel">
+          <header class="kz-panel-head">
+            <h2>📊 {% translate "Son anketler" %}</h2>
+            <a class="kz-link" href="{% url 'admin:polls_poll_changelist' %}">{% translate "Tümü" %} →</a>
+          </header>
+          {% if stats.latest_polls %}
+            <ul class="kz-rows">
+            {% for p in stats.latest_polls %}
+              <li class="kz-row">
+                <span class="kz-row-main">
+                  <a class="kz-row-title" href="{% url 'admin:polls_poll_change' p.pk %}">{{ p.question|truncatechars:60 }}</a>
+                  <span class="kz-row-meta">@{{ p.author.username }} · {% blocktranslate count n=p.vote_count %}{{ n }} oy{% plural %}{{ n }} oy{% endblocktranslate %} · {% blocktranslate with t=p.created_at|timesince %}{{ t }} önce{% endblocktranslate %}</span>
+                </span>
+              </li>
+            {% endfor %}
+            </ul>
+          {% else %}
+            <p class="kz-empty">{% translate "Henüz anket yok." %}</p>
+          {% endif %}
+        </section>
+
+        {# ---- latest members ---- #}
+        <section class="kz-panel">
+          <header class="kz-panel-head">
+            <h2>👤 {% translate "Son katılanlar" %}</h2>
+            <a class="kz-link" href="{% url 'admin:accounts_user_changelist' %}">{% translate "Tümü" %} →</a>
+          </header>
+          {% if stats.latest_users %}
+            <ul class="kz-rows">
+            {% for u in stats.latest_users %}
+              <li class="kz-row">
+                {% include "admin/includes/kz_avatar.html" with u=u %}
+                <span class="kz-row-main">
+                  <a class="kz-row-title" href="{% url 'admin:accounts_user_change' u.pk %}">@{{ u.username }}</a>
+                  <span class="kz-row-meta">
+                    {% if u.state == "closed" %}<span class="kz-status kz-status-closed">{% translate "kapalı" %}</span>
+                    {% elif u.state == "banned" %}<span class="kz-status kz-status-banned">{% translate "engelli" %}</span>
+                    {% elif not u.email_verified %}<span class="kz-status kz-status-info">{% translate "doğrulanmamış" %}</span>{% endif %}
+                    {% blocktranslate with t=u.date_joined|timesince %}{{ t }} önce{% endblocktranslate %}
+                  </span>
+                </span>
+              </li>
+            {% endfor %}
+            </ul>
+          {% else %}
+            <p class="kz-empty">{% translate "Henüz kullanıcı yok." %}</p>
+          {% endif %}
+        </section>
+      </div>
+    </div>
+
+    <aside class="kz-aside">
+      {# ---- sections (navigation) ---- #}
+      <nav class="kz-panel kz-nav" aria-labelledby="kz-nav-title">
+        <header class="kz-panel-head"><h2 id="kz-nav-title">🧭 {% translate "Yönetim bölümleri" %}</h2></header>
+        {% for section in sections %}
+          <div class="kz-nav-group">
+            <h3 class="kz-nav-title">{{ section.title }}</h3>
+            {% if section.help %}<p class="kz-nav-help">{{ section.help }}</p>{% endif %}
+            <ul class="kz-nav-list">
+            {% for item in section.items %}
+              <li>
+                {% if item.url %}<a class="kz-nav-item" href="{{ item.url }}">{% else %}<span class="kz-nav-item">{% endif %}
+                  <span class="kz-nav-icon" aria-hidden="true">{{ item.icon }}</span>
+                  <span class="kz-nav-text">
+                    <strong>{{ item.name }}</strong>
+                    {% if item.desc %}<small>{{ item.desc }}</small>{% endif %}
+                  </span>
+                {% if item.url %}</a>{% else %}</span>{% endif %}
+              </li>
+            {% endfor %}
+            </ul>
+          </div>
+        {% empty %}
+          <p class="kz-empty">{% translate "Görebileceğin bölüm yok." %}</p>
+        {% endfor %}
+      </nav>
+
+      {# ---- own recent actions ---- #}
+      <section class="kz-panel" id="recent-actions-module">
+        <header class="kz-panel-head"><h2>🕘 {% translate 'My actions' %}</h2></header>
+        {% get_admin_log 5 as admin_log for_user user %}
+        {% if admin_log %}
+          <ul class="kz-rows">
+          {% for entry in admin_log %}
+            <li class="kz-row">
+              <span class="kz-row-main">
+                {% if entry.is_deletion or not entry.get_admin_url %}<span class="kz-row-title">{{ entry.object_repr }}</span>{% else %}<a class="kz-row-title" href="{{ entry.get_admin_url }}">{{ entry.object_repr }}</a>{% endif %}
+                <span class="kz-row-meta">{% if entry.is_addition %}{% translate 'Added:' %}{% elif entry.is_change %}{% translate 'Changed:' %}{% elif entry.is_deletion %}{% translate 'Deleted:' %}{% endif %} {% if entry.content_type %}{{ entry.content_type.name }}{% endif %} · {% blocktranslate with t=entry.action_time|timesince %}{{ t }} önce{% endblocktranslate %}</span>
+              </span>
+            </li>
+          {% endfor %}
+          </ul>
+        {% else %}
+          <p class="kz-empty">{% translate "Henüz bir işlem yapmadın." %}</p>
+        {% endif %}
+      </section>
+    </aside>
   </div>
 </div>
 {% endblock %}

@@ -34,7 +34,8 @@ ALLOWED_HOSTS = env_list("ALLOWED_HOSTS", "localhost,127.0.0.1,.vercel.app")
 CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS", "https://*.vercel.app")
 
 INSTALLED_APPS = [
-    "django.contrib.admin",
+    # Django's admin with our site class (Turkish/English, summary page).
+    "config.admin_site.KararsizimAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.sessions",
@@ -51,6 +52,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Before MessageMiddleware, so admin messages are stored in the admin's language.
+    "config.admin_site.AdminLanguageMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
@@ -136,7 +139,7 @@ CONTACT_EMAIL = (
     or (parseaddr(DEFAULT_FROM_EMAIL)[1] if EMAIL_HOST else "")
 )
 # Shown as "Son güncelleme" on the legal pages; change it with the texts.
-LEGAL_UPDATED = "2 Aralık 2026"
+LEGAL_UPDATED = "3 Aralık 2026"
 # New accounts must click a mailed link before opening polls or writing
 # comments (user's decision); only required where that mail can be delivered.
 EMAIL_VERIFICATION_ENABLED = PASSWORD_RESET_ENABLED
@@ -183,6 +186,10 @@ LOGIN_REDIRECT_URL = "feed"
 LOGOUT_REDIRECT_URL = "feed"
 
 LANGUAGE_CODE = "tr"
+# The public site is Turkish only; English exists for the admin
+# (config.admin_site), whose own texts are translated in locale/en.
+LANGUAGES = [("tr", "Türkçe"), ("en", "English")]
+LOCALE_PATHS = [BASE_DIR / "locale"]
 TIME_ZONE = "Europe/Istanbul"
 USE_I18N = True
 USE_TZ = True

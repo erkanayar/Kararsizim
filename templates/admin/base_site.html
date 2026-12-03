@@ -1,0 +1,30 @@
+{% extends "admin/base.html" %}
+{# Kararsızım admin: our own title, stylesheet and a Türkçe / English switch (config.admin_site). #}
+
+{% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
+
+{% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% asset 'css/admin.css' %}">{% endblock %}
+
+{% block branding %}
+<div id="site-name"><a href="{% url 'admin:index' %}">{{ site_header }}</a></div>
+{% if user.is_anonymous %}
+  {% include "admin/color_theme_toggle.html" %}
+{% endif %}
+{% endblock %}
+
+{# Greet by @username: Django would show the e-mail address (our USERNAME_FIELD). #}
+{% block welcome-msg %}{% load i18n %}{% translate 'Welcome,' %} <strong>@{{ user.username }}</strong>.{% endblock %}
+
+{% block userlinks %}
+  <form class="admin-lang" method="post" action="{% url 'admin:set_language' %}">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% for code, name in admin_languages %}
+      <button type="submit" name="language" value="{{ code }}" lang="{{ code }}"
+              title="{{ name }}"{% if code == admin_language %} aria-current="true" disabled{% endif %}>{{ code|upper }}</button>
+    {% endfor %}
+  </form> /
+  {{ block.super }}
+{% endblock %}
+
+{% block nav-global %}{% endblock %}

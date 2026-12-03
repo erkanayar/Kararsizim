@@ -3,6 +3,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MaxLengthValidator, MinLengthValidator
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 MIN_CHOICES = 2
 MAX_CHOICES = 5
@@ -10,21 +11,24 @@ MAX_CHOICES = 5
 
 class Poll(models.Model):
     author = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="polls"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="polls",
+        verbose_name=_("yazan"),
     )
     question = models.CharField(
-        "soru", max_length=200,
+        _("soru"), max_length=200,
         validators=[MinLengthValidator(5, "Soru en az 5 karakter olmalı.")],
     )
     description = models.TextField(
-        "açıklama", blank=True, validators=[MaxLengthValidator(500)]
+        _("açıklama"), blank=True, validators=[MaxLengthValidator(500)]
     )
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    created_at = models.DateTimeField(_("oluşturulma"), auto_now_add=True, db_index=True)
     # Voting closes at this moment; NULL means the poll never closes.
-    ends_at = models.DateTimeField("bitiş zamanı", null=True, blank=True, db_index=True)
+    ends_at = models.DateTimeField(_("bitiş zamanı"), null=True, blank=True, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]
+        verbose_name = _("anket")
+        verbose_name_plural = _("anketler")
 
     def __str__(self):
         return self.question
@@ -36,11 +40,13 @@ class Poll(models.Model):
 
 class Choice(models.Model):
     poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="choices")
-    text = models.CharField("seçenek", max_length=100)
-    order = models.PositiveSmallIntegerField(default=0)
+    text = models.CharField(_("seçenek"), max_length=100)
+    order = models.PositiveSmallIntegerField(_("sıra"), default=0)
 
     class Meta:
         ordering = ["order", "id"]
+        verbose_name = _("seçenek")
+        verbose_name_plural = _("seçenekler")
 
     def __str__(self):
         return self.text
@@ -56,14 +62,20 @@ class Vote(models.Model):
 
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="votes",
-        null=True, blank=True,
+        null=True, blank=True, verbose_name=_("kullanıcı"),
     )
-    voter_token = models.CharField(max_length=64, null=True, blank=True)
-    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="votes")
-    choice = models.ForeignKey(Choice, on_delete=models.CASCADE, related_name="votes")
-    created_at = models.DateTimeField(auto_now_add=True)
+    voter_token = models.CharField(_("misafir kimliği"), max_length=64, null=True, blank=True)
+    poll = models.ForeignKey(
+        Poll, on_delete=models.CASCADE, related_name="votes", verbose_name=_("anket")
+    )
+    choice = models.ForeignKey(
+        Choice, on_delete=models.CASCADE, related_name="votes", verbose_name=_("seçenek")
+    )
+    created_at = models.DateTimeField(_("tarih"), auto_now_add=True)
 
     class Meta:
+        verbose_name = _("oy")
+        verbose_name_plural = _("oylar")
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "poll"], name="one_vote_per_user_per_poll",
@@ -103,15 +115,20 @@ class Comment(models.Model):
     allowed to see the results, writers must also have voted (or own the poll).
     """
 
-    poll = models.ForeignKey(Poll, on_delete=models.CASCADE, related_name="comments")
-    author = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="comments"
+    poll = models.ForeignKey(
+        Poll, on_delete=models.CASCADE, related_name="comments", verbose_name=_("anket")
     )
-    text = models.TextField("yorum")
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    author = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="comments",
+        verbose_name=_("yazan"),
+    )
+    text = models.TextField(_("yorum"))
+    created_at = models.DateTimeField(_("tarih"), auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["created_at", "id"]
+        verbose_name = _("yorum")
+        verbose_name_plural = _("yorumlar")
 
     def __str__(self):
         return self.text[:60]
@@ -125,26 +142,31 @@ class Report(models.Model):
     """
 
     REASONS = [
-        ("spam", "Spam / reklam"),
-        ("hakaret", "Hakaret / taciz"),
-        ("uygunsuz", "Uygunsuz içerik"),
-        ("diger", "Diğer"),
+        ("spam", _("Spam / reklam")),
+        ("hakaret", _("Hakaret / taciz")),
+        ("uygunsuz", _("Uygunsuz içerik")),
+        ("diger", _("Diğer")),
     ]
 
     reporter = models.ForeignKey(
-        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports"
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="reports",
+        verbose_name=_("bildiren"),
     )
     poll = models.ForeignKey(
-        Poll, on_delete=models.CASCADE, related_name="reports", null=True, blank=True
+        Poll, on_delete=models.CASCADE, related_name="reports", null=True, blank=True,
+        verbose_name=_("anket"),
     )
     comment = models.ForeignKey(
-        Comment, on_delete=models.CASCADE, related_name="reports", null=True, blank=True
+        Comment, on_delete=models.CASCADE, related_name="reports", null=True, blank=True,
+        verbose_name=_("yorum"),
     )
-    reason = models.CharField("sebep", max_length=20, choices=REASONS)
-    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    reason = models.CharField(_("sebep"), max_length=20, choices=REASONS)
+    created_at = models.DateTimeField(_("tarih"), auto_now_add=True, db_index=True)
 
     class Meta:
         ordering = ["-created_at"]
+        verbose_name = _("şikâyet")
+        verbose_name_plural = _("şikâyetler")
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -188,6 +210,8 @@ class Notification(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-id"]
+        verbose_name = _("bildirim")
+        verbose_name_plural = _("bildirimler")
         indexes = [
             models.Index(fields=["recipient", "-created_at"], name="notif_recipient_recent"),
             models.Index(fields=["recipient"], name="notif_recipient_unread",
@@ -195,4 +219,4 @@ class Notification(models.Model):
         ]
 
     def __str__(self):
-        return f"@{self.recipient} · yorum #{self.comment_id}"
+        return f"{self.recipient} · yorum #{self.comment_id}"

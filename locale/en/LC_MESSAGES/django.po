@@ -1,0 +1,335 @@
+# English texts of the Kararsızım admin. The msgids are the Turkish originals.
+# After editing run: .venv/Scripts/python scripts/compile_messages.py
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: en\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "Kararsızım yönetimi"
+msgstr "Kararsızım administration"
+
+msgid "Genel bakış"
+msgstr "Overview"
+
+msgid "Hesaplar"
+msgstr "Accounts"
+
+msgid "İçerik"
+msgstr "Content"
+
+msgid "kullanıcı adı"
+msgstr "username"
+
+msgid "e-posta"
+msgstr "email"
+
+msgid "profil yazısı"
+msgstr "profile text"
+
+msgid "e-posta doğrulandı"
+msgstr "email verified"
+
+msgid "avatar"
+msgstr "avatar"
+
+msgid "kullanıcı"
+msgstr "user"
+
+msgid "kullanıcılar"
+msgstr "users"
+
+msgid "IP adresi"
+msgstr "IP address"
+
+msgid "hatalı deneme"
+msgstr "failed attempts"
+
+msgid "son hatalı deneme"
+msgstr "last failed attempt"
+
+msgid "kilit bitişi"
+msgstr "locked until"
+
+msgid "giriş kilidi"
+msgstr "login lock"
+
+msgid "giriş kilitleri"
+msgstr "login locks"
+
+msgid "yazan"
+msgstr "author"
+
+msgid "soru"
+msgstr "question"
+
+msgid "açıklama"
+msgstr "description"
+
+msgid "oluşturulma"
+msgstr "created"
+
+msgid "bitiş zamanı"
+msgstr "ends at"
+
+msgid "anket"
+msgstr "poll"
+
+msgid "anketler"
+msgstr "polls"
+
+msgid "seçenek"
+msgstr "option"
+
+msgid "sıra"
+msgstr "order"
+
+msgid "seçenekler"
+msgstr "options"
+
+msgid "misafir kimliği"
+msgstr "guest ID"
+
+msgid "tarih"
+msgstr "date"
+
+msgid "oy"
+msgstr "votes"
+
+msgid "oylar"
+msgstr "votes"
+
+msgid "yorum"
+msgstr "comment"
+
+msgid "yorumlar"
+msgstr "comments"
+
+msgid "Spam / reklam"
+msgstr "Spam / advertising"
+
+msgid "Hakaret / taciz"
+msgstr "Insult / harassment"
+
+msgid "Uygunsuz içerik"
+msgstr "Inappropriate content"
+
+msgid "Diğer"
+msgstr "Other"
+
+msgid "bildiren"
+msgstr "reported by"
+
+msgid "sebep"
+msgstr "reason"
+
+msgid "şikâyet"
+msgstr "report"
+
+msgid "şikâyetler"
+msgstr "reports"
+
+msgid "bildirim"
+msgstr "notification"
+
+msgid "bildirimler"
+msgstr "notifications"
+
+msgid "Yetkiler"
+msgstr "Permissions"
+
+msgid "Tarihler"
+msgstr "Dates"
+
+msgid "sitede"
+msgstr "on site"
+
+msgid "profil"
+msgstr "profile"
+
+msgid "Seçili hesapları askıya al (giriş yapamazlar)"
+msgstr "Suspend selected accounts (they cannot log in)"
+
+msgid "Kendi hesabın ve süper kullanıcılar askıya alınamaz; %(count)d hesap atlandı."
+msgstr "Your own account and superusers cannot be suspended; %(count)d account(s) skipped."
+
+msgid "Seçili hesapların askısını kaldır"
+msgstr "Reactivate selected accounts"
+
+msgid "Seçili hesapların e-postasını doğrulanmış say"
+msgstr "Mark selected accounts' email as verified"
+
+msgid "durum"
+msgstr "status"
+
+msgid "Şu an kilitli"
+msgstr "Locked now"
+
+msgid "Kilitli değil"
+msgstr "Not locked"
+
+msgid "kilitli"
+msgstr "locked"
+
+msgid "Seçili IP'lerin kilidini kaldır"
+msgstr "Unlock selected IPs"
+
+msgid "aç"
+msgstr "open"
+
+msgid "Açık"
+msgstr "Open"
+
+msgid "Kapalı"
+msgstr "Closed"
+
+msgid "Seçili anketleri şimdi kapat"
+msgstr "Close selected polls now"
+
+msgid "Seçili kapalı anketleri yeniden aç (süresiz)"
+msgstr "Reopen selected closed polls (no end time)"
+
+msgid "oy veren"
+msgstr "voter"
+
+msgid "Üye"
+msgstr "Member"
+
+msgid "Misafir"
+msgstr "Guest"
+
+msgid "bildirilen"
+msgstr "reported content"
+
+msgid "Anket"
+msgstr "Poll"
+
+msgid "Yorum"
+msgstr "Comment"
+
+msgid "toplam şikâyet"
+msgstr "total reports"
+
+msgid "Bildirilen içeriği sil (şikâyetleriyle birlikte)"
+msgstr "Delete the reported content (with its reports)"
+
+msgid "%(polls)d anket ve %(comments)d yorum silindi."
+msgstr "Deleted %(polls)d poll(s) and %(comments)d comment(s)."
+
+msgid "Şikâyeti yok say (içerik kalır)"
+msgstr "Dismiss report (content stays)"
+
+msgid "Sitede olan biten"
+msgstr "What's happening on the site"
+
+msgid "son 7 günde +%(n)s"
+msgstr "+%(n)s in the last 7 days"
+
+msgid "%(n)s kapalı · son 7 günde +%(t)s"
+msgstr "%(n)s closed · +%(t)s in the last 7 days"
+
+msgid "24 saatte %(d)s · 7 günde %(w)s"
+msgstr "%(d)s in 24 hours · %(w)s in 7 days"
+
+msgid "son 7 günde %(n)s"
+msgstr "%(n)s in the last 7 days"
+
+msgid "hatalı parola yüzünden"
+msgstr "after wrong passwords"
+
+msgid "E-postası doğrulanmamış hesap: %(v)s · askıdaki hesap: %(s)s · misafir oyu: %(g)s"
+msgstr "Accounts with unverified email: %(v)s · suspended accounts: %(s)s · guest votes: %(g)s"
+
+msgid "Son şikâyetler"
+msgstr "Latest reports"
+
+msgid "Bekleyen şikâyet yok."
+msgstr "No open reports."
+
+msgid "Son anketler"
+msgstr "Latest polls"
+
+msgid "Henüz anket yok."
+msgstr "No polls yet."
+
+msgid "Son katılanlar"
+msgstr "Newest members"
+
+msgid "askıda"
+msgstr "suspended"
+
+msgid "doğrulanmamış"
+msgstr "unverified"
+
+msgid "Henüz kullanıcı yok."
+msgstr "No users yet."
+
+msgid "%(count)d hesap askıya alındı."
+msgid_plural "%(count)d hesap askıya alındı."
+msgstr[0] "%(count)d account suspended."
+msgstr[1] "%(count)d accounts suspended."
+
+msgid "%(count)d hesap yeniden açıldı."
+msgid_plural "%(count)d hesap yeniden açıldı."
+msgstr[0] "%(count)d account reactivated."
+msgstr[1] "%(count)d accounts reactivated."
+
+msgid "%(count)d hesabın e-postası doğrulanmış sayıldı."
+msgid_plural "%(count)d hesabın e-postası doğrulanmış sayıldı."
+msgstr[0] "%(count)d account's email marked as verified."
+msgstr[1] "%(count)d accounts' email marked as verified."
+
+msgid "%(count)d IP'nin kilidi kaldırıldı."
+msgid_plural "%(count)d IP'nin kilidi kaldırıldı."
+msgstr[0] "%(count)d IP unlocked."
+msgstr[1] "%(count)d IPs unlocked."
+
+msgid "%(count)d anket kapatıldı."
+msgid_plural "%(count)d anket kapatıldı."
+msgstr[0] "%(count)d poll closed."
+msgstr[1] "%(count)d polls closed."
+
+msgid "%(count)d anket yeniden açıldı."
+msgid_plural "%(count)d anket yeniden açıldı."
+msgstr[0] "%(count)d poll reopened."
+msgstr[1] "%(count)d polls reopened."
+
+msgid "%(count)d şikâyet kaldırıldı; içerik yerinde duruyor."
+msgid_plural "%(count)d şikâyet kaldırıldı; içerik yerinde duruyor."
+msgstr[0] "%(count)d report dismissed; the content stays."
+msgstr[1] "%(count)d reports dismissed; the content stays."
+
+msgid "%(n)s oy"
+msgid_plural "%(n)s oy"
+msgstr[0] "%(n)s vote"
+msgstr[1] "%(n)s votes"
+
+msgid "kullanıcı"
+msgid_plural "kullanıcı"
+msgstr[0] "user"
+msgstr[1] "users"
+
+msgid "açık anket"
+msgid_plural "açık anket"
+msgstr[0] "open poll"
+msgstr[1] "open polls"
+
+msgid "oy"
+msgid_plural "oy"
+msgstr[0] "vote"
+msgstr[1] "votes"
+
+msgid "yorum"
+msgid_plural "yorum"
+msgstr[0] "comment"
+msgstr[1] "comments"
+
+msgid "bekleyen şikâyet"
+msgid_plural "bekleyen şikâyet"
+msgstr[0] "open report"
+msgstr[1] "open reports"
+
+msgid "kilitli IP"
+msgid_plural "kilitli IP"
+msgstr[0] "locked IP"
+msgstr[1] "locked IPs"

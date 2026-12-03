@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils.translation import gettext_lazy as _
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
 # Profile text limit enforced by the forms. The column itself stays at 300
@@ -68,22 +69,22 @@ class CustomUserManager(UserManager):
 
 class User(AbstractUser):
     username = models.CharField(
-        "kullanıcı adı", max_length=30, validators=[validate_username],
+        _("kullanıcı adı"), max_length=30, validators=[validate_username],
         error_messages={"unique": "Bu kullanıcı adı zaten alınmış."},
     )
     email = models.EmailField(
-        "e-posta", unique=True,
+        _("e-posta"), unique=True,
         error_messages={"unique": "Bu e-posta ile zaten bir hesap var."},
     )
     # Optional public "about me" text shown on the profile page (plain text).
-    bio = models.CharField("profil yazısı", max_length=BIO_COLUMN_LENGTH, blank=True, default="")
+    bio = models.CharField(_("profil yazısı"), max_length=BIO_COLUMN_LENGTH, blank=True, default="")
     # Set by the link mailed at sign-up. Accounts that existed before e-mail
     # verification was introduced were marked verified by the migration.
     # db_default keeps inserts from older code (during a deploy) working.
-    email_verified = models.BooleanField("e-posta doğrulandı", default=False, db_default=False)
+    email_verified = models.BooleanField(_("e-posta doğrulandı"), default=False, db_default=False)
     # One of AVATARS, or "" for the coloured initial. db_default keeps inserts
     # from older code (during a deploy) working.
-    avatar = models.CharField("avatar", max_length=20, blank=True, default="", db_default="")
+    avatar = models.CharField(_("avatar"), max_length=20, blank=True, default="", db_default="")
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
@@ -91,9 +92,16 @@ class User(AbstractUser):
     objects = CustomUserManager()
 
     class Meta:
+        verbose_name = _("kullanıcı")
+        verbose_name_plural = _("kullanıcılar")
         constraints = [
             models.UniqueConstraint(Lower("username"), name="unique_username_ci"),
         ]
+
+    def __str__(self):
+        # The public name. Django would use the e-mail (USERNAME_FIELD), which
+        # would then show up wherever a user is printed, the admin included.
+        return f"@{self.username}"
 
     def save(self, *args, **kwargs):
         if self.email:
@@ -134,10 +142,14 @@ class User(AbstractUser):
 class LoginAttempt(models.Model):
     """Failed-login counter per client IP (IPv6: per /64), see accounts.throttle."""
 
-    key = models.CharField(max_length=50, unique=True)
-    failures = models.PositiveSmallIntegerField(default=0)
-    last_failure_at = models.DateTimeField(db_index=True)
-    locked_until = models.DateTimeField(null=True, blank=True)
+    key = models.CharField(_("IP adresi"), max_length=50, unique=True)
+    failures = models.PositiveSmallIntegerField(_("hatalı deneme"), default=0)
+    last_failure_at = models.DateTimeField(_("son hatalı deneme"), db_index=True)
+    locked_until = models.DateTimeField(_("kilit bitişi"), null=True, blank=True)
+
+    class Meta:
+        verbose_name = _("giriş kilidi")
+        verbose_name_plural = _("giriş kilitleri")
 
     def __str__(self):
         return self.key

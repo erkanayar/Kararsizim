@@ -1,8 +1,13 @@
 from django.contrib import admin, messages
 from django.contrib.auth.admin import UserAdmin
+from django.contrib.auth.models import Group
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q
-from django.urls import reverse
+from django.http import HttpResponseBadRequest, HttpResponseRedirect
+from django.shortcuts import get_object_or_404
+from django.urls import path, reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html
 from django.utils.translation import gettext as _g
 from django.utils.translation import gettext_lazy as _
@@ -10,7 +15,29 @@ from django.utils.translation import ngettext
 
 from config.admin_site import VotesFollowOnDeleteMixin
 
+from . import moderation
 from .models import LoginAttempt, User
+
+# Groups are not used (one owner, a few staff at most); hiding them keeps the menu short.
+admin.site.unregister(Group)
+
+
+class AccountStatusFilter(admin.SimpleListFilter):
+    title = _("hesap durumu")
+    parameter_name = "hesap"
+
+    def lookups(self, request, model_admin):
+        return [("aktif", _("Aktif")), ("engelli", _("Geçici engelli")), ("kapali", _("Kapalı"))]
+
+    def queryset(self, request, queryset):
+        now = timezone.now()
+        if self.value() == "aktif":
+            return queryset.filter(is_active=True).exclude(banned_until__gt=now)
+        if self.value() == "engelli":
+            return queryset.filter(is_active=True, banned_until__gt=now)
+        if self.value() == "kapali":
+            return queryset.filter(is_active=False)
+        return queryset
 
 
 @admin.register(User)
@@ -18,22 +45,86 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
     # No e-mail column: addresses are found with the search box (e.g. for a
     # KVKK request) and shown only on the account's own page.
     list_display = (
-        "username", "email_verified", "is_active", "is_staff",
+        "username", "account_status", "email_verified", "is_staff",
         "poll_count", "comment_count", "last_login", "date_joined", "site_link",
     )
-    list_filter = ("is_active", "email_verified", "is_staff", "date_joined")
+    list_filter = (AccountStatusFilter, "email_verified", "is_staff", "date_joined")
     search_fields = ("username", "email")
     ordering = ("-date_joined",)
     readonly_fields = ("last_login", "date_joined")
     fieldsets = (
         (None, {"fields": ("email", "email_verified", "username", "bio", "avatar", "password")}),
-        (_("Yetkiler"), {"fields": ("is_active", "is_staff", "is_superuser", "groups", "user_permissions")}),
+        (_("Yetkiler"), {"fields": ("is_active", "banned_until", "is_staff", "is_superuser", "user_permissions")}),
         (_("Tarihler"), {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (
         (None, {"classes": ("wide",), "fields": ("email", "username", "password1", "password2")}),
     )
     actions = ["suspend", "reactivate", "mark_email_verified"]
+    change_form_template = "admin/accounts/user/change_form.html"
+
+    def get_urls(self):
+        view = self.admin_site.admin_view(self.moderate_view)
+        return [
+            path("<int:pk>/moderasyon/", view, name="accounts_user_moderate"),
+        ] + super().get_urls()
+
+    def change_view(self, request, object_id, form_url="", extra_context=None):
+        target = self.get_object(request, object_id)
+        extra = {}
+        if target is not None:
+            state, until = moderation.status(target)
+            extra = {
+                "mod_state": state,
+                "mod_until": until,
+                "mod_allowed": moderation.can_moderate(request.user, target)
+                    and self.has_change_permission(request, target),
+                "mod_url": reverse("admin:accounts_user_moderate", args=[target.pk]),
+                "ban_days": moderation.BAN_DAYS,
+            }
+        return super().change_view(request, object_id, form_url, {**extra, **(extra_context or {})})
+
+    def moderate_view(self, request, pk):
+        """POST only: ban (days), close or lift, from the box on the change page."""
+        target = get_object_or_404(User, pk=pk)
+        if request.method != "POST":
+            return HttpResponseRedirect(reverse("admin:accounts_user_change", args=[pk]))
+        if not (self.has_change_permission(request, target)
+                and moderation.can_moderate(request.user, target)):
+            raise PermissionDenied
+        action = request.POST.get("action")
+        if action == "ban":
+            try:
+                days = int(request.POST.get("days", ""))
+                moderation.ban(target, days)
+            except ValueError:
+                return HttpResponseBadRequest()
+            self.message_user(request, _g(
+                "@%(user)s %(days)d gün engellendi (%(until)s tarihine kadar)."
+            ) % {"user": target.username, "days": days,
+                 "until": date_format(timezone.localtime(target.banned_until), "j F Y H:i")},
+                messages.SUCCESS)
+        elif action == "close":
+            moderation.close(target)
+            self.message_user(request, _g("@%(user)s hesabı kapatıldı.") % {"user": target.username},
+                              messages.SUCCESS)
+        elif action == "lift":
+            moderation.lift(target)
+            self.message_user(request, _g("@%(user)s hesabı yeniden açıldı.") % {"user": target.username},
+                              messages.SUCCESS)
+        else:
+            return HttpResponseBadRequest()
+        return HttpResponseRedirect(reverse("admin:accounts_user_change", args=[pk]))
+
+    @admin.display(description=_("hesap durumu"), ordering="is_active")
+    def account_status(self, obj):
+        state, until = moderation.status(obj)
+        if state == "closed":
+            return _g("Kapalı")
+        if state == "banned":
+            return _g("%(until)s tarihine kadar engelli") % {
+                "until": date_format(timezone.localtime(until), "j F Y H:i")}
+        return _g("Aktif")
 
     def get_queryset(self, request):
         # Subquery-free counts: distinct keeps the two joins from multiplying each other.
@@ -55,24 +146,26 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
         url = reverse("user_polls", args=[obj.username])
         return format_html('<a href="{}" target="_blank" rel="noopener">{}</a>', url, _g("profil"))
 
-    @admin.action(description=_("Seçili hesapları askıya al (giriş yapamazlar)"))
+    @admin.action(description=_("Seçili hesapları kapat (giriş yapamazlar)"))
     def suspend(self, request, queryset):
-        """Deactivate accounts. Their open sessions stop working at once, since the
-        backend no longer returns inactive users. Never one's own account or a
-        superuser (that would lock the site's owners out)."""
-        skipped = queryset.filter(Q(pk=request.user.pk) | Q(is_superuser=True)).count()
-        count = queryset.exclude(pk=request.user.pk).exclude(is_superuser=True).update(is_active=False)
+        """Close accounts. Their open sessions stop working at once, since the
+        backend no longer returns inactive users. Never one's own account, staff
+        or a superuser (accounts.moderation.can_moderate)."""
+        protected = Q(pk=request.user.pk) | Q(is_staff=True) | Q(is_superuser=True)
+        skipped = queryset.filter(protected).count()
+        count = queryset.exclude(protected).update(is_active=False)
         self.message_user(request, ngettext(
-            "%(count)d hesap askıya alındı.", "%(count)d hesap askıya alındı.", count,
+            "%(count)d hesap kapatıldı.", "%(count)d hesap kapatıldı.", count,
         ) % {"count": count}, messages.SUCCESS)
         if skipped:
             self.message_user(request, _g(
-                "Kendi hesabın ve süper kullanıcılar askıya alınamaz; %(count)d hesap atlandı."
+                "Kendi hesabın ve yönetici hesapları kapatılamaz; %(count)d hesap atlandı."
             ) % {"count": skipped}, messages.WARNING)
 
-    @admin.action(description=_("Seçili hesapların askısını kaldır"))
+    @admin.action(description=_("Seçili hesapları yeniden aç (engel de kalkar)"))
     def reactivate(self, request, queryset):
-        count = queryset.update(is_active=True)
+        count = queryset.filter(Q(is_active=False) | Q(banned_until__isnull=False)).update(
+            is_active=True, banned_until=None)
         self.message_user(request, ngettext(
             "%(count)d hesap yeniden açıldı.", "%(count)d hesap yeniden açıldı.", count,
         ) % {"count": count}, messages.SUCCESS)

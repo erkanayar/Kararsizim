@@ -1,0 +1,42 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{# Report inbox: one row per reported item (polls.admin.ReportAdmin.changelist_view). #}
+
+{% block bodyclass %}{{ block.super }} kz-page{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+  <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+  <li aria-current="page">{{ title }}</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="kz-wide">
+  <p class="kz-lead">{% translate "Her satır şikâyet edilen bir içerik. İncele'ye basınca içeriği, yazanı ve şikâyetleri görür, ne yapacağına karar verirsin. Hiçbir şey kendiliğinden gizlenmez." %}</p>
+  {% if items %}
+    <ul class="kz-inbox">
+      {% for item in items %}
+        <li class="kz-inbox-row">
+          <span class="kz-badge kz-badge-{{ item.kind }}">{% if item.kind == "yorum" %}{% translate "Yorum" %}{% else %}{% translate "Anket" %}{% endif %}</span>
+          <div class="kz-inbox-main">
+            <a class="kz-inbox-text" href="{{ item.url }}">{{ item.text|truncatechars:120 }}</a>
+            <span class="kz-inbox-meta">
+              @{{ item.author.username }} ·
+              {% for r in item.reasons %}<span class="kz-chip">{{ r }}</span>{% endfor %}
+              · {% blocktranslate with t=item.last|timesince %}{{ t }} önce{% endblocktranslate %}
+            </span>
+          </div>
+          <span class="kz-count" title="{% translate 'şikâyet sayısı' %}">{% blocktranslate count n=item.count %}{{ n }} şikâyet{% plural %}{{ n }} şikâyet{% endblocktranslate %}</span>
+          <a class="kz-btn kz-btn-primary" href="{{ item.url }}">{% translate "İncele" %} →</a>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="kz-empty-state">
+      <span aria-hidden="true">✅</span>
+      <p>{% translate "Bekleyen şikâyet yok." %}</p>
+    </div>
+  {% endif %}
+</div>
+{% endblock %}

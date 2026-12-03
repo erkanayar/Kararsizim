@@ -80,6 +80,7 @@ def dashboard_stats(now=None):
         week=Count("id", filter=Q(date_joined__gte=week_ago)),
         unverified=Count("id", filter=Q(email_verified=False)),
         suspended=Count("id", filter=Q(is_active=False)),
+        banned=Count("id", filter=Q(is_active=True, banned_until__gt=now)),
     )
     polls = Poll.objects.aggregate(
         total=Count("id"),

@@ -1,0 +1,32 @@
+{% extends "admin/delete_confirmation.html" %}
+{% load i18n admin_filters %}
+{# Django's delete page with a plainer layout: what goes, the counts, then the full list folded away. #}
+
+{% block delete_confirm %}
+<section class="kz-panel kz-delete">
+  <header class="kz-panel-head">
+    <h2>⚠️ {% translate "Bu işlem geri alınamaz" %}</h2>
+  </header>
+  <div class="kz-panel-body">
+    <p class="kz-question">{% blocktranslate %}Silinecek {{ object_name }}: “{{ escaped_object }}”{% endblocktranslate %}</p>
+    <p class="kz-muted">{% translate "Buna bağlı olan her şey de silinir. Toplam:" %}</p>
+    {% include "admin/includes/object_delete_summary.html" %}
+    {% if opts.model_name == "user" %}
+      <p class="kz-help">{% translate "Kişiyi yalnızca durdurmak istiyorsan hesabı silmek yerine hesap sayfasındaki “Geçici engelle” ya da “Hesabı kalıcı kapat” düğmesini kullan; içerikleri silinmez ve sonra geri açabilirsin." %}</p>
+    {% endif %}
+    {% if delete_confirmation_max_display is None or delete_confirmation_max_display > 0 %}
+      <details class="kz-details">
+        <summary>{% translate "Silinecek her şeyin listesini göster" %}</summary>
+        <ul id="deleted-objects">{{ deleted_objects|truncated_unordered_list:delete_confirmation_max_display }}</ul>
+      </details>
+    {% endif %}
+  </div>
+  <form method="post" class="kz-actions kz-actions-row">{% csrf_token %}
+    <input type="hidden" name="post" value="yes">
+    {% if is_popup %}<input type="hidden" name="{{ is_popup_var }}" value="1">{% endif %}
+    {% if to_field %}<input type="hidden" name="{{ to_field_var }}" value="{{ to_field }}">{% endif %}
+    <button type="submit" class="kz-btn kz-btn-danger">🗑 {% translate "Evet, kalıcı olarak sil" %}</button>
+    <a role="button" href="#" class="kz-btn cancel-link">{% translate "Vazgeç, geri dön" %}</a>
+  </form>
+</section>
+{% endblock %}

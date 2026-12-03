@@ -5,6 +5,7 @@ from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
 USERNAME_RE = re.compile(r"^[A-Za-z0-9_.]{3,30}$")
@@ -85,6 +86,11 @@ class User(AbstractUser):
     # One of AVATARS, or "" for the coloured initial. db_default keeps inserts
     # from older code (during a deploy) working.
     avatar = models.CharField(_("avatar"), max_length=20, blank=True, default="", db_default="")
+    # Temporary ban set by a moderator (accounts.moderation): until this moment
+    # the account can't log in and open sessions stop working. NULL = not
+    # banned; the daily cron clears past values. Nullable, so inserts from
+    # older code during a deploy still work.
+    banned_until = models.DateTimeField(_("engel bitişi"), null=True, blank=True)
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]
@@ -121,6 +127,11 @@ class User(AbstractUser):
         anywhere else.
         """
         return f"img/avatars/{self.avatar}.svg" if self.avatar in dict(AVATARS) else ""
+
+    @property
+    def is_banned(self):
+        """True while a temporary ban runs."""
+        return self.banned_until is not None and self.banned_until > timezone.now()
 
     @property
     def needs_email_verification(self):

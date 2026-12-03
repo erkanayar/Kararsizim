@@ -8,7 +8,7 @@ from django.views.decorators.http import require_GET
 
 from django.shortcuts import render
 
-from accounts import throttle
+from accounts import moderation, throttle
 from polls.models import Poll
 
 from .admin_site import prune_admin_log
@@ -40,6 +40,8 @@ def health(request):
         throttle.prune_old()
         # And of the admin's change history (kept 90 days, privacy page).
         prune_admin_log()
+        # And ban end times that have passed (privacy page).
+        moderation.clear_expired_bans()
     except Exception:
         logger.exception("Health check could not reach the database")
         return JsonResponse({"ok": False}, status=503)

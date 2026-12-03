@@ -336,3 +336,208 @@ msgid "kilitli IP"
 msgid_plural "kilitli IP"
 msgstr[0] "locked IP"
 msgstr[1] "locked IPs"
+
+# Moderation: report inbox, review page, bans (2026-12-03).
+msgid "%(t)s önce"
+msgstr "%(t)s ago"
+
+msgid "%(until)s tarihine kadar engelli"
+msgstr "banned until %(until)s"
+
+msgid "%(what)s silindi."
+msgstr "%(what)s deleted."
+
+msgid "@%(user)s %(days)d gün engellendi (%(until)s tarihine kadar)."
+msgstr "@%(user)s banned for %(days)d day(s) (until %(until)s)."
+
+msgid "@%(user)s hesabı kapatıldı."
+msgstr "@%(user)s's account closed."
+
+msgid "@%(user)s hesabı yeniden açıldı."
+msgstr "@%(user)s's account reopened."
+
+msgid "Aktif"
+msgstr "Active"
+
+msgid "Anketi sil"
+msgstr "Delete poll"
+
+msgid "Anketleri"
+msgstr "Polls"
+
+msgid "Ağır ya da tekrarlanan ihlallerde. İstediğinde yeniden açabilirsin."
+msgstr "For serious or repeated violations. You can reopen it any time."
+
+msgid "Bu hesap bir yöneticiye ya da sana ait; buradan engellenemez."
+msgstr "This account belongs to an administrator or to you; it cannot be banned here."
+
+msgid "Bu içerik için açık şikâyet kalmadı."
+msgstr "No open reports left for this content."
+
+msgid "Bu işlem geri alınamaz"
+msgstr "This cannot be undone"
+
+msgid "Buna bağlı olan her şey de silinir. Toplam:"
+msgstr "Everything attached to it is deleted too. In total:"
+
+msgid "E-postası doğrulanmamış hesap: %(v)s · geçici engelli: %(b)s · kapalı hesap: %(s)s · misafir oyu: %(g)s"
+msgstr "Accounts with unverified email: %(v)s · temporarily banned: %(b)s · closed accounts: %(s)s · guest votes: %(g)s"
+
+msgid "Engeli bu süreyle yenile"
+msgstr "Renew the ban with this length"
+
+msgid "Engeli kaldır"
+msgstr "Lift the ban"
+
+msgid "Engelle"
+msgstr "Ban"
+
+msgid "Evet, kalıcı olarak sil"
+msgstr "Yes, delete permanently"
+
+msgid "Geçici engelle"
+msgstr "Temporary ban"
+
+msgid "Geçici engelli"
+msgstr "Temporarily banned"
+
+msgid "Her satır şikâyet edilen bir içerik. İncele'ye basınca içeriği, yazanı ve şikâyetleri görür, ne yapacağına karar verirsin. Hiçbir şey kendiliğinden gizlenmez."
+msgstr "Each row is one reported item. Press Review to see the content, its author and the reports, then decide what to do. Nothing is hidden automatically."
+
+msgid "Hesabı kalıcı kapat"
+msgstr "Close the account"
+
+msgid "Hesabı yeniden aç"
+msgstr "Reopen the account"
+
+msgid "Hesap ayrıntıları"
+msgstr "Account details"
+
+msgid "Hesap durumu"
+msgstr "Account status"
+
+msgid "Hesap için karar"
+msgstr "Decision on the account"
+
+msgid "Hesap kapalı"
+msgstr "Account closed"
+
+msgid "Hesap sen yeniden açana kadar kapalı kalacak; kişi giriş yapamaz. İçerikleri silinmez."
+msgstr "The account stays closed until you reopen it; the person cannot log in. Their content is not deleted."
+
+msgid "Hesap yeniden açılacak; kişi hemen giriş yapabilecek."
+msgstr "The account will be reopened; the person can log in right away."
+
+msgid "Kendi hesabın ve yönetici hesapları kapatılamaz; %(count)d hesap atlandı."
+msgstr "Your own account and administrator accounts cannot be closed; %(count)d account(s) skipped."
+
+msgid "Kişi seçtiğin süre boyunca giriş yapamayacak; açık oturumları hemen kapanır."
+msgstr "The person cannot log in for the chosen time; their open sessions end at once."
+
+msgid "Kişiyi yalnızca durdurmak istiyorsan hesabı silmek yerine hesap sayfasındaki “Geçici engelle” ya da “Hesabı kalıcı kapat” düğmesini kullan; içerikleri silinmez ve sonra geri açabilirsin."
+msgstr "If you only want to stop the person, use “Temporary ban” or “Close the account” on the account page instead of deleting it; their content stays and you can reopen it later."
+
+msgid "Kurallara aykırıysa. Şikâyetler de kapanır."
+msgstr "If it breaks the rules. Its reports close too."
+
+msgid "Profili"
+msgstr "Profile"
+
+msgid "Seçili hesapları kapat (giriş yapamazlar)"
+msgstr "Close selected accounts (they cannot log in)"
+
+msgid "Seçili hesapları yeniden aç (engel de kalkar)"
+msgstr "Reopen selected accounts (also lifts bans)"
+
+msgid "Silinecek %(object_name)s: “%(escaped_object)s”"
+msgstr "%(object_name)s to delete: “%(escaped_object)s”"
+
+msgid "Silinecek her şeyin listesini göster"
+msgstr "Show the list of everything to be deleted"
+
+msgid "Sitede gör"
+msgstr "View on site"
+
+msgid "Sorun yoksa. İçerik yerinde kalır, şikâyetler listeden çıkar."
+msgstr "If it is fine. The content stays, the reports leave the list."
+
+msgid "Vazgeç, geri dön"
+msgstr "Cancel, go back"
+
+msgid "Yazan kişi"
+msgstr "Author"
+
+msgid "Yazıldığı anket"
+msgstr "Posted on poll"
+
+msgid "Yazılma tarihi: %(when)s"
+msgstr "Posted: %(when)s"
+
+msgid "Yorumları"
+msgstr "Comments"
+
+msgid "Yorumu sil"
+msgstr "Delete comment"
+
+msgid "engel bitişi"
+msgstr "banned until"
+
+msgid "hesap durumu"
+msgstr "account status"
+
+msgid "kapalı"
+msgstr "closed"
+
+msgid "Üyelik"
+msgstr "Member since"
+
+msgid "İncele"
+msgstr "Review"
+
+msgid "İçerik için karar"
+msgstr "Decision on the content"
+
+msgid "İçerik ve ona gelen bütün şikâyetler kalıcı olarak silinecek. Geri alınamaz."
+msgstr "The content and all its reports will be deleted permanently. This cannot be undone."
+
+msgid "İçeriklerine gelen şikâyet"
+msgstr "Reports on their content"
+
+msgid "Şikâyet edilen içerik"
+msgstr "Reported content"
+
+msgid "Şikâyet edilen içerik de silindi."
+msgstr "The reported content was deleted too."
+
+msgid "Şikâyet edilen içeriği de sil"
+msgstr "Also delete the reported content"
+
+msgid "Şikâyet kutusu"
+msgstr "Report inbox"
+
+msgid "Şikâyeti incele"
+msgstr "Review report"
+
+msgid "Şikâyetler kapatıldı; %(what)s yerinde duruyor."
+msgstr "Reports closed; the %(what)s stays."
+
+msgid "Şikâyetleri yok say"
+msgstr "Dismiss the reports"
+
+msgid "şikâyet sayısı"
+msgstr "number of reports"
+
+msgid "%(count)d hesap kapatıldı."
+msgid_plural "%(count)d hesap kapatıldı."
+msgstr[0] "%(count)d account closed."
+msgstr[1] "%(count)d accounts closed."
+
+msgid "%(n)s gün"
+msgid_plural "%(n)s gün"
+msgstr[0] "%(n)s day"
+msgstr[1] "%(n)s days"
+
+msgid "%(n)s şikâyet"
+msgid_plural "%(n)s şikâyet"
+msgstr[0] "%(n)s report"
+msgstr[1] "%(n)s reports"

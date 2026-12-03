@@ -1,0 +1,152 @@
+{% extends "admin/base_site.html" %}
+{% load i18n %}
+{# Review page of one reported poll/comment (polls.admin.ReportAdmin.review_view). #}
+
+{% block extrahead %}{{ block.super }}
+<script src="{% asset 'js/admin-confirm.js' %}" defer></script>
+{% endblock %}
+
+{% block bodyclass %}{{ block.super }} kz-page{% endblock %}
+
+{% block breadcrumbs %}
+<ol class="breadcrumbs">
+  <li><a href="{% url 'admin:index' %}">{% translate 'Home' %}</a></li>
+  <li><a href="{% url 'admin:polls_report_changelist' %}">{% translate "Şikâyet kutusu" %}</a></li>
+  <li aria-current="page">{{ title }}</li>
+</ol>
+{% endblock %}
+
+{% block content %}
+<div id="content-main" class="kz-wide kz-review">
+  <div class="kz-review-main">
+
+    {# ---- the reported content ---- #}
+    <section class="kz-panel">
+      <header class="kz-panel-head">
+        <span class="kz-badge kz-badge-{{ kind }}">{% if kind == "yorum" %}{% translate "Yorum" %}{% else %}{% translate "Anket" %}{% endif %}</span>
+        <h2>{% translate "Şikâyet edilen içerik" %}</h2>
+        <a class="kz-link" href="{{ site_url_target }}" target="_blank" rel="noopener">{% translate "Sitede gör" %} ↗</a>
+      </header>
+      <div class="kz-panel-body">
+        {% if kind == "yorum" %}
+          <blockquote class="kz-quote">{{ target.text|linebreaksbr }}</blockquote>
+          <p class="kz-muted">{% translate "Yazıldığı anket" %}: <strong>{{ poll.question }}</strong></p>
+        {% else %}
+          <p class="kz-question">{{ target.question }}</p>
+          {% if target.description %}<p class="kz-quote">{{ target.description|linebreaksbr }}</p>{% endif %}
+          <ul class="kz-choices">
+            {% for c in choices %}
+              <li><span>{{ c.text }}</span><span class="kz-muted">{% blocktranslate count n=c.vote_count %}{{ n }} oy{% plural %}{{ n }} oy{% endblocktranslate %}</span></li>
+            {% endfor %}
+          </ul>
+          <p class="kz-muted">{% if target.is_closed %}{% translate "Kapalı" %}{% else %}{% translate "Açık" %}{% endif %}</p>
+        {% endif %}
+        <p class="kz-muted">{% blocktranslate with when=target.created_at|date:"j F Y H:i" %}Yazılma tarihi: {{ when }}{% endblocktranslate %}</p>
+      </div>
+    </section>
+
+    {# ---- the reports ---- #}
+    <section class="kz-panel">
+      <header class="kz-panel-head">
+        <h2>{% blocktranslate count n=reports|length %}{{ n }} şikâyet{% plural %}{{ n }} şikâyet{% endblocktranslate %}</h2>
+      </header>
+      <ul class="kz-rows">
+        {% for r in reports %}
+          <li><span class="kz-chip">{{ r.get_reason_display }}</span> <span>@{{ r.reporter.username }}</span> <span class="kz-muted">· {{ r.created_at|date:"j F Y H:i" }}</span></li>
+        {% empty %}
+          <li class="kz-muted">{% translate "Bu içerik için açık şikâyet kalmadı." %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+
+    {# ---- decisions about the content ---- #}
+    <section class="kz-panel">
+      <header class="kz-panel-head"><h2>{% translate "İçerik için karar" %}</h2></header>
+      <div class="kz-actions">
+        {% if can_delete %}
+        <form method="post" data-confirm="{% translate 'İçerik ve ona gelen bütün şikâyetler kalıcı olarak silinecek. Geri alınamaz.' %}">
+          {% csrf_token %}<input type="hidden" name="action" value="delete">
+          <button type="submit" class="kz-btn kz-btn-danger">🗑 {% if kind == "yorum" %}{% translate "Yorumu sil" %}{% else %}{% translate "Anketi sil" %}{% endif %}</button>
+          <p class="kz-help">{% translate "Kurallara aykırıysa. Şikâyetler de kapanır." %}</p>
+        </form>
+        {% endif %}
+        {% if reports %}
+        <form method="post">
+          {% csrf_token %}<input type="hidden" name="action" value="dismiss">
+          <button type="submit" class="kz-btn">✓ {% translate "Şikâyetleri yok say" %}</button>
+          <p class="kz-help">{% translate "Sorun yoksa. İçerik yerinde kalır, şikâyetler listeden çıkar." %}</p>
+        </form>
+        {% endif %}
+      </div>
+    </section>
+  </div>
+
+  <aside class="kz-review-side">
+    {# ---- the author: only what a moderator needs, never the e-mail ---- #}
+    <section class="kz-panel">
+      <header class="kz-panel-head"><h2>{% translate "Yazan kişi" %}</h2></header>
+      <div class="kz-panel-body kz-person">
+        {% if author.avatar_path %}<img class="kz-avatar" src="{% asset author.avatar_path %}" alt="" width="56" height="56">{% else %}<span class="kz-avatar kz-avatar-initial" aria-hidden="true">{{ author.username|first|upper }}</span>{% endif %}
+        <div>
+          <strong class="kz-person-name">@{{ author.username }}</strong>
+          {% if author_state == "banned" %}
+            <span class="kz-status kz-status-banned">{% blocktranslate with until=author_banned_until|date:"j F Y H:i" %}{{ until }} tarihine kadar engelli{% endblocktranslate %}</span>
+          {% elif author_state == "closed" %}
+            <span class="kz-status kz-status-closed">{% translate "Hesap kapalı" %}</span>
+          {% else %}
+            <span class="kz-status kz-status-active">{% translate "Aktif" %}</span>
+          {% endif %}
+        </div>
+      </div>
+      <dl class="kz-facts">
+        <dt>{% translate "Üyelik" %}</dt><dd>{{ author.date_joined|date:"j F Y" }}</dd>
+        <dt>{% translate "Anketleri" %}</dt><dd>{{ author_polls }}</dd>
+        <dt>{% translate "Yorumları" %}</dt><dd>{{ author_comments }}</dd>
+        <dt>{% translate "İçeriklerine gelen şikâyet" %}</dt><dd>{{ author_reported }}</dd>
+      </dl>
+      <p class="kz-links">
+        <a class="kz-link" href="{{ profile_url }}" target="_blank" rel="noopener">{% translate "Profili" %} ↗</a>
+        <a class="kz-link" href="{{ user_admin_url }}">{% translate "Hesap ayrıntıları" %}</a>
+      </p>
+    </section>
+
+    {# ---- decisions about the author ---- #}
+    <section class="kz-panel">
+      <header class="kz-panel-head"><h2>{% translate "Hesap için karar" %}</h2></header>
+      {% if can_moderate %}
+      <div class="kz-actions">
+        {% if author_state != "active" %}
+        <form method="post" data-confirm="{% translate 'Hesap yeniden açılacak; kişi hemen giriş yapabilecek.' %}">
+          {% csrf_token %}<input type="hidden" name="action" value="lift">
+          <button type="submit" class="kz-btn kz-btn-primary">↺ {% if author_state == "banned" %}{% translate "Engeli kaldır" %}{% else %}{% translate "Hesabı yeniden aç" %}{% endif %}</button>
+        </form>
+        {% endif %}
+        {% if author_state != "closed" %}
+        <form method="post" class="kz-ban" data-confirm="{% translate 'Kişi seçtiğin süre boyunca giriş yapamayacak; açık oturumları hemen kapanır.' %}">
+          {% csrf_token %}<input type="hidden" name="action" value="ban">
+          <fieldset>
+            <legend>⏳ {% translate "Geçici engelle" %}</legend>
+            <div class="kz-seg">
+              {% for d in ban_days %}
+                <label><input type="radio" name="days" value="{{ d }}" {% if d == 3 %}checked{% endif %} required><span>{% blocktranslate count n=d %}{{ n }} gün{% plural %}{{ n }} gün{% endblocktranslate %}</span></label>
+              {% endfor %}
+            </div>
+            {% if can_delete %}<label class="kz-check"><input type="checkbox" name="delete_content" value="1"> {% translate "Şikâyet edilen içeriği de sil" %}</label>{% endif %}
+          </fieldset>
+          <button type="submit" class="kz-btn kz-btn-warn">{% if author_state == "banned" %}{% translate "Engeli bu süreyle yenile" %}{% else %}{% translate "Engelle" %}{% endif %}</button>
+        </form>
+        <form method="post" data-confirm="{% translate 'Hesap sen yeniden açana kadar kapalı kalacak; kişi giriş yapamaz. İçerikleri silinmez.' %}">
+          {% csrf_token %}<input type="hidden" name="action" value="close">
+          {% if can_delete %}<label class="kz-check"><input type="checkbox" name="delete_content" value="1"> {% translate "Şikâyet edilen içeriği de sil" %}</label>{% endif %}
+          <button type="submit" class="kz-btn kz-btn-danger">⛔ {% translate "Hesabı kalıcı kapat" %}</button>
+          <p class="kz-help">{% translate "Ağır ya da tekrarlanan ihlallerde. İstediğinde yeniden açabilirsin." %}</p>
+        </form>
+        {% endif %}
+      </div>
+      {% else %}
+        <p class="kz-panel-body kz-muted">{% translate "Bu hesap bir yöneticiye ya da sana ait; buradan engellenemez." %}</p>
+      {% endif %}
+    </section>
+  </aside>
+</div>
+{% endblock %}

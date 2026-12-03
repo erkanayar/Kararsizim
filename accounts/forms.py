@@ -4,6 +4,8 @@ from django import forms
 from django.contrib.auth import get_user_model, password_validation
 from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.urls import reverse
+from django.utils import timezone
+from django.utils.formats import date_format
 from django.utils.html import format_html
 
 from . import throttle
@@ -130,7 +132,33 @@ class LoginForm(AuthenticationForm):
         # Checked before the password, so a locked-out IP learns nothing.
         if self.request is not None and throttle.is_locked(self.request):
             raise forms.ValidationError(throttle.locked_message(), code="locked")
-        return super().clean()
+        try:
+            return super().clean()
+        except forms.ValidationError:
+            # Only someone who knows the password learns that the account is
+            # banned or closed; everyone else keeps seeing "wrong password".
+            blocked = self._blocked_message()
+            if blocked:
+                raise forms.ValidationError(blocked, code="banned") from None
+            raise
+
+    def _blocked_message(self):
+        email = (self.cleaned_data.get("username") or "").strip()
+        password = self.cleaned_data.get("password")
+        if not email or not password:
+            return None
+        user = User.objects.filter(email__iexact=email).first()
+        if user is None or not user.check_password(password):
+            return None
+        if user.is_banned:
+            until = timezone.localtime(user.banned_until)
+            return (
+                f"Hesabına {date_format(until, 'j F Y H:i')} tarihine kadar giriş engeli kondu. "
+                "Bu süre dolunca yeniden giriş yapabilirsin."
+            )
+        if not user.is_active:
+            return "Bu hesap kapatıldı. Bir yanlışlık olduğunu düşünüyorsan bizimle iletişime geç."
+        return None
 
 
 class UsernameChangeForm(forms.Form):

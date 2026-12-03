@@ -47,7 +47,7 @@
       </a>
     </div>
     <p class="kz-note">
-      {% blocktranslate with v=stats.users.unverified s=stats.users.suspended g=stats.votes.guest %}E-postası doğrulanmamış hesap: {{ v }} · askıdaki hesap: {{ s }} · misafir oyu: {{ g }}{% endblocktranslate %}
+      {% blocktranslate with v=stats.users.unverified b=stats.users.banned s=stats.users.suspended g=stats.votes.guest %}E-postası doğrulanmamış hesap: {{ v }} · geçici engelli: {{ b }} · kapalı hesap: {{ s }} · misafir oyu: {{ g }}{% endblocktranslate %}
     </p>
 
     <div class="kz-lists">
@@ -57,7 +57,7 @@
           <ul class="kz-list">
           {% for r in stats.latest_reports %}
             <li>
-              <a href="{% url 'admin:polls_report_change' r.pk %}">{% if r.comment_id %}{% translate "Yorum" %}: {{ r.comment|truncatechars:50 }}{% else %}{% translate "Anket" %}: {{ r.poll|truncatechars:50 }}{% endif %}</a>
+              <a href="{% if r.comment_id %}{% url 'admin:polls_report_review' 'yorum' r.comment_id %}{% else %}{% url 'admin:polls_report_review' 'anket' r.poll_id %}{% endif %}">{% if r.comment_id %}{% translate "Yorum" %}: {{ r.comment|truncatechars:50 }}{% else %}{% translate "Anket" %}: {{ r.poll|truncatechars:50 }}{% endif %}</a>
               <span class="mini">{{ r.get_reason_display }} · {{ r.created_at|timesince }}</span>
             </li>
           {% endfor %}
@@ -88,7 +88,7 @@
           {% for u in stats.latest_users %}
             <li>
               <a href="{% url 'admin:accounts_user_change' u.pk %}">@{{ u.username }}</a>
-              <span class="mini">{% if not u.is_active %}{% translate "askıda" %} · {% elif not u.email_verified %}{% translate "doğrulanmamış" %} · {% endif %}{{ u.date_joined|timesince }}</span>
+              <span class="mini">{% if not u.is_active %}{% translate "kapalı" %} · {% elif not u.email_verified %}{% translate "doğrulanmamış" %} · {% endif %}{{ u.date_joined|timesince }}</span>
             </li>
           {% endfor %}
           </ul>

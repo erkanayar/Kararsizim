@@ -23,3 +23,8 @@ class EmailBackend(ModelBackend):
         if user.check_password(password) and self.user_can_authenticate(user):
             return user
         return None
+
+    def user_can_authenticate(self, user):
+        # Also used by get_user(), so a ban or a closed account ends sessions
+        # that are already open on the next request.
+        return super().user_can_authenticate(user) and not getattr(user, "is_banned", False)

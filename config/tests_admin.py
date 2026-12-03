@@ -9,6 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone, translation
 
+from accounts import moderation
 from accounts.models import LoginAttempt
 from polls.models import Choice, Comment, Poll, Report, Vote
 from scripts.compile_messages import compile_file, parse_po
@@ -150,13 +151,19 @@ class AdminTranslationTests(TestCase):
 
     FILES = ["config/admin_site.py", "accounts/admin.py", "polls/admin.py", "accounts/models.py",
              "polls/models.py", "accounts/apps.py", "polls/apps.py",
-             "templates/admin/base_site.html", "templates/admin/kararsizim_index.html"]
+             "templates/admin/base_site.html", "templates/admin/kararsizim_index.html",
+             "templates/admin/delete_confirmation.html", "templates/admin/accounts/user/change_form.html",
+             "templates/admin/polls/report/inbox.html", "templates/admin/polls/report/review.html"]
     STRING = r'"((?:[^"\\]|\\.)*)"'
+
+    # Django's own English msgids used in our templates (Django translates them).
+    DJANGO_OWN = {"Home", "Added:", "Changed:", "Deleted:", "My actions", "None available", "Welcome,"}
 
     def marked_strings(self, text):
         found = set(re.findall(r'\b_g?\(\s*' + self.STRING, text))
         found |= set(re.findall(r'ngettext\(\s*' + self.STRING, text))
         found |= set(re.findall(r'{%\s*translate\s+' + self.STRING, text))
+        found |= set(re.findall(r"{%\s*translate\s+'([^']*)'", text)) - self.DJANGO_OWN
         for body in re.findall(r'{%\s*blocktranslate[^%]*%}(.*?){%\s*(?:plural|endblocktranslate)', text, re.S):
             found.add(re.sub(r'{{\s*(\w+)\s*}}', r'%(\1)s', body))
         return found
@@ -217,7 +224,7 @@ class UserAdminTests(AdminTestCase):
         self.assertEqual(other.get(reverse("account_settings")).status_code, 200)
 
         response = action(self.client, self.url, "suspend", [target])
-        self.assertContains(response, "1 hesap askıya alındı.")
+        self.assertContains(response, "1 hesap kapatıldı.")
         target.refresh_from_db()
         self.assertFalse(target.is_active)
         # The existing session no longer authenticates...
@@ -233,11 +240,70 @@ class UserAdminTests(AdminTestCase):
         boss.refresh_from_db()
         self.assertTrue(self.admin.is_active and boss.is_active)
 
-    def test_reactivate(self):
+    def test_reactivate_also_lifts_a_ban(self):
         target = make_user("geri_gelen", is_active=False)
-        action(self.client, self.url, "reactivate", [target])
+        banned = make_user("engelli")
+        moderation.ban(banned, 7)
+        action(self.client, self.url, "reactivate", [target, banned])
         target.refresh_from_db()
+        banned.refresh_from_db()
         self.assertTrue(target.is_active)
+        self.assertIsNone(banned.banned_until)
+
+    def test_suspend_skips_staff(self):
+        helper = make_user("yardimci", is_staff=True)
+        response = action(self.client, self.url, "suspend", [helper])
+        self.assertContains(response, "1 hesap atlandı")
+        helper.refresh_from_db()
+        self.assertTrue(helper.is_active)
+
+    def test_status_column_and_filter(self):
+        make_user("normal")
+        banned = make_user("engelli")
+        moderation.ban(banned, 3)
+        make_user("kapali", is_active=False)
+        response = self.client.get(self.url)
+        self.assertContains(response, "tarihine kadar engelli")
+        for value, names in (("aktif", {"normal", "yonetici"}), ("engelli", {"engelli"}), ("kapali", {"kapali"})):
+            with self.subTest(value=value):
+                rows = self.client.get(self.url, {"hesap": value}).context["cl"].result_list
+                self.assertEqual({u.username for u in rows}, names)
+
+    def test_moderation_box_on_the_change_page(self):
+        target = make_user("hedef")
+        page = self.client.get(reverse("admin:accounts_user_change", args=[target.pk]))
+        self.assertContains(page, "Geçici engelle")
+        url = reverse("admin:accounts_user_moderate", args=[target.pk])
+        response = self.client.post(url, {"action": "ban", "days": "30"})
+        self.assertRedirects(response, reverse("admin:accounts_user_change", args=[target.pk]))
+        target.refresh_from_db()
+        self.assertTrue(target.is_banned)
+        self.client.post(url, {"action": "lift"})
+        target.refresh_from_db()
+        self.assertIsNone(target.banned_until)
+        self.client.post(url, {"action": "close"})
+        target.refresh_from_db()
+        self.assertFalse(target.is_active)
+        self.assertEqual(self.client.post(url, {"action": "ban", "days": "2"}).status_code, 400)
+        self.assertEqual(self.client.post(url, {"action": "sil"}).status_code, 400)
+
+    def test_moderation_refuses_self_and_staff(self):
+        helper = make_user("yardimci", is_staff=True)
+        for target in (self.admin, helper):
+            with self.subTest(target=target.username):
+                page = self.client.get(reverse("admin:accounts_user_change", args=[target.pk]))
+                self.assertFalse(page.context["mod_allowed"])
+                url = reverse("admin:accounts_user_moderate", args=[target.pk])
+                self.assertEqual(self.client.post(url, {"action": "close"}).status_code, 403)
+                target.refresh_from_db()
+                self.assertTrue(target.is_active)
+
+    def test_delete_page_is_plain_and_points_to_ban(self):
+        target = make_user("silinecek")
+        page = self.client.get(reverse("admin:accounts_user_delete", args=[target.pk]))
+        self.assertContains(page, "Bu işlem geri alınamaz")
+        self.assertContains(page, "Evet, kalıcı olarak sil")
+        self.assertContains(page, "Geçici engelle")
 
     def test_mark_email_verified(self):
         target = make_user("dogrulanacak")
@@ -437,42 +503,134 @@ class ReportAdminTests(AdminTestCase):
         self.poll = make_poll(self.author)
         self.comment = Comment.objects.create(poll=self.poll, author=self.author, text="Kötü yorum")
 
+    def review(self, kind, obj):
+        return reverse("admin:polls_report_review", args=[kind, obj.pk])
+
+    def test_inbox_groups_reports_per_item(self):
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
+        Report.objects.create(reporter=self.admin, comment=self.comment, reason="hakaret")
+        Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
+        response = self.client.get(self.url)
+        items = response.context["items"]
+        self.assertEqual(sorted((i["kind"], i["count"]) for i in items), [("anket", 1), ("yorum", 2)])
+        self.assertContains(response, self.review("yorum", self.comment))
+        self.assertContains(response, self.review("anket", self.poll))
+        self.assertNotContains(response, "yazar@example.com")
+
+    def test_empty_inbox(self):
+        self.assertContains(self.client.get(self.url), "Bekleyen şikâyet yok.")
+
+    def test_review_page_shows_content_reports_and_author_but_no_email(self):
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="hakaret")
+        response = self.client.get(self.review("yorum", self.comment))
+        self.assertContains(response, "Kötü yorum")
+        self.assertContains(response, "@bildiren")
+        self.assertContains(response, "@yazar")
+        self.assertContains(response, reverse("admin:accounts_user_change", args=[self.author.pk]))
+        self.assertNotContains(response, "yazar@example.com")
+        self.assertNotContains(response, "bildiren@example.com")
+        self.assertTrue(response.context["can_moderate"])
+
+    def test_review_of_unknown_kind_or_item_is_404(self):
+        self.assertEqual(self.client.get(reverse(
+            "admin:polls_report_review", args=["kullanici", self.author.pk])).status_code, 404)
+        self.assertEqual(self.client.get(reverse(
+            "admin:polls_report_review", args=["anket", 9999])).status_code, 404)
+
     def test_delete_reported_comment(self):
         other_poll = make_poll(self.author, "Başka bir soru?")
-        r1 = Report.objects.create(reporter=self.reporter, comment=self.comment, reason="hakaret")
-        r2 = Report.objects.create(reporter=self.admin, comment=self.comment, reason="spam")
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="hakaret")
         keep = Report.objects.create(reporter=self.reporter, poll=other_poll, reason="spam")
-        response = action(self.client, self.url, "delete_targets", [r1])
-        self.assertContains(response, "0 anket ve 1 yorum silindi.")
+        response = self.client.post(self.review("yorum", self.comment), {"action": "delete"}, follow=True)
+        self.assertContains(response, "Yorum silindi.")
         self.assertFalse(Comment.objects.filter(pk=self.comment.pk).exists())
-        self.assertFalse(Report.objects.filter(pk__in=[r1.pk, r2.pk]).exists())
         self.assertTrue(Poll.objects.filter(pk=self.poll.pk).exists())
-        self.assertTrue(Report.objects.filter(pk=keep.pk).exists())
+        self.assertEqual(list(Report.objects.all()), [keep])
 
-    def test_delete_reported_poll_with_its_comment_report(self):
-        r_poll = Report.objects.create(reporter=self.reporter, poll=self.poll, reason="uygunsuz")
-        r_comment = Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
-        response = action(self.client, self.url, "delete_targets", [r_poll, r_comment])
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(Poll.objects.filter(pk=self.poll.pk).exists())
+    def test_delete_reported_poll_takes_its_comments_and_reports(self):
+        Report.objects.create(reporter=self.reporter, poll=self.poll, reason="uygunsuz")
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
+        self.client.post(self.review("anket", self.poll), {"action": "delete"})
+        self.assertFalse(Poll.objects.exists())
         self.assertFalse(Comment.objects.exists())
         self.assertFalse(Report.objects.exists())
 
     def test_dismiss_keeps_the_content(self):
-        report = Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
-        response = action(self.client, self.url, "dismiss", [report])
-        self.assertContains(response, "1 şikâyet kaldırıldı")
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
+        response = self.client.post(self.review("yorum", self.comment), {"action": "dismiss"}, follow=True)
+        self.assertContains(response, "yerinde duruyor")
         self.assertFalse(Report.objects.exists())
         self.assertTrue(Comment.objects.filter(pk=self.comment.pk).exists())
 
-    def test_list_counts_reports_per_target_and_filters(self):
-        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
-        Report.objects.create(reporter=self.admin, comment=self.comment, reason="hakaret")
+    def test_ban_from_review_with_content_deletion(self):
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="hakaret")
+        response = self.client.post(self.review("yorum", self.comment),
+                                    {"action": "ban", "days": "3", "delete_content": "1"}, follow=True)
+        self.assertContains(response, "3 gün engellendi")
+        self.author.refresh_from_db()
+        self.assertTrue(self.author.is_banned)
+        self.assertAlmostEqual(self.author.banned_until - timezone.now(), timedelta(days=3),
+                               delta=timedelta(minutes=1))
+        self.assertFalse(Comment.objects.exists())
+
+    def test_ban_without_deletion_keeps_content_and_stays_on_page(self):
         Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
-        rows = self.client.get(self.url).context["cl"].result_list
-        self.assertEqual(sorted(r._same_target for r in rows), [1, 2, 2])
-        only_polls = self.client.get(self.url, {"tur": "anket"}).context["cl"].result_list
-        self.assertEqual([r.poll_id for r in only_polls], [self.poll.pk])
+        url = self.review("anket", self.poll)
+        response = self.client.post(url, {"action": "ban", "days": "7"})
+        self.assertRedirects(response, url)
+        self.assertTrue(Poll.objects.filter(pk=self.poll.pk).exists())
+        self.assertEqual(self.client.get(url).context["author_state"], "banned")
+
+    def test_unsupported_ban_length_is_400(self):
+        response = self.client.post(self.review("anket", self.poll), {"action": "ban", "days": "365"})
+        self.assertEqual(response.status_code, 400)
+        self.author.refresh_from_db()
+        self.assertIsNone(self.author.banned_until)
+
+    def test_close_and_lift(self):
+        url = self.review("anket", self.poll)
+        self.client.post(url, {"action": "close"})
+        self.author.refresh_from_db()
+        self.assertFalse(self.author.is_active)
+        self.client.post(url, {"action": "lift"})
+        self.author.refresh_from_db()
+        self.assertTrue(self.author.is_active)
+
+    def test_staff_authors_cannot_be_banned_here(self):
+        helper = make_user("yardimci", is_staff=True)
+        poll = make_poll(helper)
+        url = self.review("anket", poll)
+        self.assertFalse(self.client.get(url).context["can_moderate"])
+        self.assertEqual(self.client.post(url, {"action": "ban", "days": "1"}).status_code, 403)
+        own = make_poll(self.admin)
+        self.assertEqual(self.client.post(self.review("anket", own), {"action": "close"}).status_code, 403)
+        helper.refresh_from_db()
+        self.assertIsNone(helper.banned_until)
+
+    def test_staff_without_permissions_gets_nothing(self):
+        helper = make_user("yardimci", is_staff=True)
+        client = self.client_class()
+        client.force_login(helper)
+        self.assertEqual(client.get(self.url).status_code, 403)
+        url = self.review("anket", self.poll)
+        self.assertEqual(client.get(url).status_code, 403)
+        self.assertEqual(client.post(url, {"action": "delete"}).status_code, 403)
+        self.assertTrue(Poll.objects.filter(pk=self.poll.pk).exists())
+
+    def test_ban_with_deletion_needs_delete_permission_before_anything_changes(self):
+        from django.contrib.auth.models import Permission
+
+        helper = make_user("yardimci", is_staff=True)
+        helper.user_permissions.add(*Permission.objects.filter(
+            codename__in=["view_report", "change_user"]))
+        client = self.client_class()
+        client.force_login(helper)
+        response = client.post(self.review("anket", self.poll),
+                               {"action": "ban", "days": "1", "delete_content": "1"})
+        self.assertEqual(response.status_code, 403)
+        self.author.refresh_from_db()
+        self.assertIsNone(self.author.banned_until)
+        self.assertTrue(Poll.objects.filter(pk=self.poll.pk).exists())
 
     def test_reports_cannot_be_added_or_edited(self):
         report = Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
@@ -480,6 +638,16 @@ class ReportAdminTests(AdminTestCase):
         self.client.post(reverse("admin:polls_report_change", args=[report.pk]), {"reason": "diger"})
         report.refresh_from_db()
         self.assertEqual(report.reason, "spam")
+
+    def test_dashboard_links_reports_to_the_review_page(self):
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
+        self.assertContains(self.client.get(reverse("admin:index")), self.review("yorum", self.comment))
+
+    def test_both_pages_render_in_english(self):
+        Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
+        self.client.post(reverse("admin:set_language"), {"language": "en", "next": self.url})
+        self.assertContains(self.client.get(self.url), "Review")
+        self.assertContains(self.client.get(self.review("anket", self.poll)), "Temporary ban")
 
 
 class CommentAdminTests(AdminTestCase):

@@ -326,8 +326,8 @@ class ReportTests(TestCase):
         admin = get_user_model().objects.create_superuser("yonetici", "admin@example.com", "Guclu-Parola-91")
         self.client.force_login(admin)
         resp = self.client.get(reverse("admin:polls_report_changelist"))
-        self.assertContains(resp, "Yorum: Kötü yorum")
-        self.assertContains(resp, f"#yorum-{self.comment.pk}")
+        self.assertContains(resp, "Kötü yorum")
+        self.assertContains(resp, reverse("admin:polls_report_review", args=["yorum", self.comment.pk]))
         self.assertEqual(self.client.get(reverse("admin:polls_comment_changelist")).status_code, 200)
 
 

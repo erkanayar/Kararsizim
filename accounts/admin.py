@@ -14,6 +14,7 @@ from django.utils.translation import gettext_lazy as _
 from django.utils.translation import ngettext
 
 from config.admin_site import VotesFollowOnDeleteMixin
+from polls.models import Report
 
 from . import moderation
 from .models import LoginAttempt, User
@@ -54,7 +55,7 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
     readonly_fields = ("last_login", "date_joined")
     fieldsets = (
         (None, {"fields": ("email", "email_verified", "username", "bio", "avatar", "password")}),
-        (_("Yetkiler"), {"fields": ("is_active", "banned_until", "is_staff", "is_superuser", "user_permissions")}),
+        (_("Yetkiler"), {"fields": ("is_active", "banned_until", "moderation_reason", "is_staff", "is_superuser", "user_permissions")}),
         (_("Tarihler"), {"fields": ("last_login", "date_joined")}),
     )
     add_fieldsets = (
@@ -81,6 +82,11 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
                     and self.has_change_permission(request, target),
                 "mod_url": reverse("admin:accounts_user_moderate", args=[target.pk]),
                 "ban_days": moderation.BAN_DAYS,
+                "reason_max": moderation.REASON_MAX_LENGTH,
+                "mod_reason": target.moderation_reason,
+                "suggested_reason": moderation.suggested_reason(
+                    Report.objects.filter(Q(poll__author=target) | Q(comment__author=target))
+                    .values_list("reason", flat=True)),
             }
         return super().change_view(request, object_id, form_url, {**extra, **(extra_context or {})})
 
@@ -96,7 +102,7 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
         if action == "ban":
             try:
                 days = int(request.POST.get("days", ""))
-                moderation.ban(target, days)
+                moderation.ban(target, days, request.POST.get("reason", ""))
             except ValueError:
                 return HttpResponseBadRequest()
             self.message_user(request, _g(
@@ -105,7 +111,7 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
                  "until": date_format(timezone.localtime(target.banned_until), "j F Y H:i")},
                 messages.SUCCESS)
         elif action == "close":
-            moderation.close(target)
+            moderation.close(target, request.POST.get("reason", ""))
             self.message_user(request, _g("@%(user)s hesabı kapatıldı.") % {"user": target.username},
                               messages.SUCCESS)
         elif action == "lift":
@@ -153,7 +159,8 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
         or a superuser (accounts.moderation.can_moderate)."""
         protected = Q(pk=request.user.pk) | Q(is_staff=True) | Q(is_superuser=True)
         skipped = queryset.filter(protected).count()
-        count = queryset.exclude(protected).update(is_active=False)
+        count = queryset.exclude(protected).update(
+            is_active=False, moderation_reason=moderation.GENERIC_REASON)
         self.message_user(request, ngettext(
             "%(count)d hesap kapatıldı.", "%(count)d hesap kapatıldı.", count,
         ) % {"count": count}, messages.SUCCESS)
@@ -165,7 +172,7 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
     @admin.action(description=_("Seçili hesapları yeniden aç (engel de kalkar)"))
     def reactivate(self, request, queryset):
         count = queryset.filter(Q(is_active=False) | Q(banned_until__isnull=False)).update(
-            is_active=True, banned_until=None)
+            is_active=True, banned_until=None, moderation_reason="")
         self.message_user(request, ngettext(
             "%(count)d hesap yeniden açıldı.", "%(count)d hesap yeniden açıldı.", count,
         ) % {"count": count}, messages.SUCCESS)

@@ -541,3 +541,47 @@ msgid "%(n)s şikâyet"
 msgid_plural "%(n)s şikâyet"
 msgstr[0] "%(n)s report"
 msgstr[1] "%(n)s reports"
+
+# Confirm dialog labels (admin).
+msgid "Vazgeç"
+msgstr "Cancel"
+
+msgid "Hesap yeniden açılsın mı?"
+msgstr "Reopen the account?"
+
+msgid "Evet, aç"
+msgstr "Yes, reopen"
+
+msgid "Geçici engel konsun mu?"
+msgstr "Ban this account temporarily?"
+
+msgid "Evet, engelle"
+msgstr "Yes, ban"
+
+msgid "Hesap kapatılsın mı?"
+msgstr "Close the account?"
+
+msgid "Evet, kapat"
+msgstr "Yes, close"
+
+msgid "İçerik silinsin mi?"
+msgstr "Delete this content?"
+
+msgid "Evet, sil"
+msgstr "Yes, delete"
+
+# Ban / close reason (admin).
+msgid "Kalıcı kapatma ağır ya da tekrarlanan ihlaller içindir; istediğinde yeniden açabilirsin."
+msgstr "Closing is for serious or repeated violations; you can reopen the account any time."
+
+msgid "Kişiye gösterilen sebep"
+msgstr "Reason shown to the person"
+
+msgid "Sebep (kişiye girişte gösterilir)"
+msgstr "Reason (shown to the person when they try to log in)"
+
+msgid "engel sebebi"
+msgstr "ban reason"
+
+msgid "Şikâyetlere göre hazır yazıldı; istersen değiştir. Boş bırakırsan genel bir sebep yazılır. E-posta gönderilmez."
+msgstr "Pre-filled from the reports (in Turkish, as the person sees it); change it if you like. Left empty, a general reason is used. No e-mail is sent."

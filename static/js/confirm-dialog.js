@@ -1,8 +1,9 @@
 // Replaces the browser's own confirm() box with a dialog that matches the site.
 //
-// A form opts in with data-confirm (the explanation) plus optional
-// data-confirm-title, data-confirm-ok (button label) and
-// data-confirm-tone="danger" (red button). Without JavaScript the form simply
+// A form (or one of its submit buttons) opts in with data-confirm (the explanation) plus optional
+// data-confirm-title, data-confirm-ok (button label), data-confirm-cancel and
+// data-confirm-tone="danger" (red button) or "warn" (amber, admin bans).
+// The admin loads this file too, with translated labels in the attributes. Without JavaScript the form simply
 // submits, as before. Browsers without <dialog> fall back to confirm().
 //
 // Uses the native <dialog> element: it traps focus, closes on Escape and puts
@@ -68,7 +69,9 @@
     parts.title.textContent = title;
     parts.text.textContent = message;
     parts.ok.textContent = form.dataset.confirmOk || "Tamam";
-    parts.ok.className = "btn" + (form.dataset.confirmTone === "danger" ? " btn-danger" : "");
+    parts.cancel.textContent = form.dataset.confirmCancel || "Vazgeç";
+    const tone = form.dataset.confirmTone;
+    parts.ok.className = "btn" + (tone === "danger" ? " btn-danger" : tone === "warn" ? " btn-warn" : "");
     parts.dialog.returnValue = "";  // Escape / backdrop leave it empty = cancelled
     parts.dialog.onclose = function () {
       if (parts.dialog.returnValue === "ok") onConfirm();
@@ -79,7 +82,11 @@
 
   document.addEventListener("submit", function (event) {
     const form = event.target;
-    if (!form.dataset || !form.dataset.confirm) return;
+    const submitter = event.submitter;
+    // A button may carry its own data-confirm (one form, several actions,
+    // e.g. ban or close in the admin); otherwise the form's is used.
+    const source = submitter && submitter.dataset && submitter.dataset.confirm ? submitter : form;
+    if (!source.dataset || !source.dataset.confirm) return;
 
     if (form.dataset.confirmed) {  // second pass, after the visitor agreed
       delete form.dataset.confirmed;
@@ -87,8 +94,7 @@
     }
 
     event.preventDefault();
-    const submitter = event.submitter;
-    ask(form, function () {
+    ask(source, function () {
       form.dataset.confirmed = "1";
       if (form.requestSubmit) form.requestSubmit(submitter || undefined);
       else form.submit();

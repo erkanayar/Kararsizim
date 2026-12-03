@@ -150,14 +150,20 @@ class LoginForm(AuthenticationForm):
         user = User.objects.filter(email__iexact=email).first()
         if user is None or not user.check_password(password):
             return None
+        # The moderator's reason (accounts.moderation) is shown only here, to
+        # someone who knows the password.
+        reason = f" Sebep: {user.moderation_reason}" if user.moderation_reason else ""
+        if not user.is_active:
+            return (
+                f"Bu hesap kapatıldı.{reason} "
+                "Bir yanlışlık olduğunu düşünüyorsan bizimle iletişime geç."
+            )
         if user.is_banned:
             until = timezone.localtime(user.banned_until)
             return (
-                f"Hesabına {date_format(until, 'j F Y H:i')} tarihine kadar giriş engeli kondu. "
+                f"Hesabına {date_format(until, 'j F Y H:i')} tarihine kadar giriş engeli kondu.{reason} "
                 "Bu süre dolunca yeniden giriş yapabilirsin."
             )
-        if not user.is_active:
-            return "Bu hesap kapatıldı. Bir yanlışlık olduğunu düşünüyorsan bizimle iletişime geç."
         return None
 
 

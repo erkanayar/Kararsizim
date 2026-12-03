@@ -91,6 +91,12 @@ class User(AbstractUser):
     # banned; the daily cron clears past values. Nullable, so inserts from
     # older code during a deploy still work.
     banned_until = models.DateTimeField(_("engel bitişi"), null=True, blank=True)
+    # Why the account was banned or closed, shown to its owner on the login
+    # page (after a correct password). Cleared when the ban ends or is lifted.
+    # db_default, so inserts from older code during a deploy still work.
+    moderation_reason = models.CharField(
+        _("engel sebebi"), max_length=300, blank=True, default="", db_default="",
+    )
 
     USERNAME_FIELD = "email"
     REQUIRED_FIELDS = ["username"]

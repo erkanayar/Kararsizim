@@ -153,7 +153,8 @@ class AdminTranslationTests(TestCase):
              "polls/models.py", "accounts/apps.py", "polls/apps.py",
              "templates/admin/base_site.html", "templates/admin/kararsizim_index.html",
              "templates/admin/delete_confirmation.html", "templates/admin/accounts/user/change_form.html",
-             "templates/admin/polls/report/inbox.html", "templates/admin/polls/report/review.html"]
+             "templates/admin/polls/report/inbox.html", "templates/admin/polls/report/review.html",
+             "templates/admin/includes/kz_account_decision.html"]
     STRING = r'"((?:[^"\\]|\\.)*)"'
 
     # Django's own English msgids used in our templates (Django translates them).
@@ -286,6 +287,25 @@ class UserAdminTests(AdminTestCase):
         self.assertFalse(target.is_active)
         self.assertEqual(self.client.post(url, {"action": "ban", "days": "2"}).status_code, 400)
         self.assertEqual(self.client.post(url, {"action": "sil"}).status_code, 400)
+
+    def test_change_page_suggests_from_reports_on_the_users_content(self):
+        target = make_user("hedef")
+        Report.objects.create(reporter=self.admin, poll=make_poll(target), reason="spam")
+        page = self.client.get(reverse("admin:accounts_user_change", args=[target.pk]))
+        self.assertContains(page, moderation.SUGGESTED_REASONS["spam"])
+        self.client.post(reverse("admin:accounts_user_moderate", args=[target.pk]),
+                         {"action": "close", "reason": "Tekrarlanan spam."})
+        target.refresh_from_db()
+        self.assertEqual(target.moderation_reason, "Tekrarlanan spam.")
+
+    def test_bulk_close_sets_the_generic_reason_and_reopen_clears_it(self):
+        target = make_user("toplu")
+        action(self.client, self.url, "suspend", [target])
+        target.refresh_from_db()
+        self.assertEqual(target.moderation_reason, moderation.GENERIC_REASON)
+        action(self.client, self.url, "reactivate", [target])
+        target.refresh_from_db()
+        self.assertEqual(target.moderation_reason, "")
 
     def test_moderation_refuses_self_and_staff(self):
         helper = make_user("yardimci", is_staff=True)
@@ -642,6 +662,32 @@ class ReportAdminTests(AdminTestCase):
     def test_dashboard_links_reports_to_the_review_page(self):
         Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
         self.assertContains(self.client.get(reverse("admin:index")), self.review("yorum", self.comment))
+
+    def test_actions_use_the_site_dialog_not_the_browser_box(self):
+        Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
+        for url in (self.review("anket", self.poll),
+                    reverse("admin:accounts_user_change", args=[self.author.pk])):
+            with self.subTest(url=url):
+                page = self.client.get(url)
+                self.assertContains(page, "js/confirm-dialog.js")
+                self.assertContains(page, 'data-confirm-title="')
+                self.assertContains(page, 'data-confirm-cancel="Vazgeç"')
+        self.assertFalse((Path(settings.BASE_DIR) / "static/js/admin-confirm.js").exists())
+
+    def test_reason_box_is_prefilled_from_the_reports_and_saved(self):
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="hakaret")
+        Report.objects.create(reporter=self.admin, comment=self.comment, reason="hakaret")
+        url = self.review("yorum", self.comment)
+        page = self.client.get(url)
+        self.assertContains(page, moderation.SUGGESTED_REASONS["hakaret"])
+        self.client.post(url, {"action": "ban", "days": "7", "reason": "Kendi yazdığım sebep."})
+        self.author.refresh_from_db()
+        self.assertEqual(self.author.moderation_reason, "Kendi yazdığım sebep.")
+        self.assertContains(self.client.get(url), "Kendi yazdığım sebep.")
+        self.client.post(url, {"action": "close", "reason": ""})
+        self.author.refresh_from_db()
+        self.assertFalse(self.author.is_active)
+        self.assertEqual(self.author.moderation_reason, moderation.GENERIC_REASON)
 
     def test_both_pages_render_in_english(self):
         Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")

@@ -3,7 +3,7 @@
 {# User change page with a moderation box on top (accounts.admin.CustomUserAdmin.moderate_view). #}
 
 {% block extrahead %}{{ block.super }}
-<script src="{% asset 'js/admin-confirm.js' %}" defer></script>
+<script src="{% asset 'js/confirm-dialog.js' %}" defer></script>
 {% endblock %}
 
 {% block content %}
@@ -20,33 +20,7 @@
     {% endif %}
   </header>
   {% if mod_allowed %}
-  <div class="kz-actions">
-    {% if mod_state != "active" %}
-    <form method="post" action="{{ mod_url }}" data-confirm="{% translate 'Hesap yeniden açılacak; kişi hemen giriş yapabilecek.' %}">
-      {% csrf_token %}<input type="hidden" name="action" value="lift">
-      <button type="submit" class="kz-btn kz-btn-primary">↺ {% if mod_state == "banned" %}{% translate "Engeli kaldır" %}{% else %}{% translate "Hesabı yeniden aç" %}{% endif %}</button>
-    </form>
-    {% endif %}
-    {% if mod_state != "closed" %}
-    <form method="post" action="{{ mod_url }}" class="kz-ban" data-confirm="{% translate 'Kişi seçtiğin süre boyunca giriş yapamayacak; açık oturumları hemen kapanır.' %}">
-      {% csrf_token %}<input type="hidden" name="action" value="ban">
-      <fieldset>
-        <legend>⏳ {% translate "Geçici engelle" %}</legend>
-        <div class="kz-seg">
-          {% for d in ban_days %}
-            <label><input type="radio" name="days" value="{{ d }}" {% if d == 3 %}checked{% endif %} required><span>{% blocktranslate count n=d %}{{ n }} gün{% plural %}{{ n }} gün{% endblocktranslate %}</span></label>
-          {% endfor %}
-        </div>
-      </fieldset>
-      <button type="submit" class="kz-btn kz-btn-warn">{% if mod_state == "banned" %}{% translate "Engeli bu süreyle yenile" %}{% else %}{% translate "Engelle" %}{% endif %}</button>
-    </form>
-    <form method="post" action="{{ mod_url }}" data-confirm="{% translate 'Hesap sen yeniden açana kadar kapalı kalacak; kişi giriş yapamaz. İçerikleri silinmez.' %}">
-      {% csrf_token %}<input type="hidden" name="action" value="close">
-      <button type="submit" class="kz-btn kz-btn-danger">⛔ {% translate "Hesabı kalıcı kapat" %}</button>
-      <p class="kz-help">{% translate "Ağır ya da tekrarlanan ihlallerde. İstediğinde yeniden açabilirsin." %}</p>
-    </form>
-    {% endif %}
-  </div>
+    {% include "admin/includes/kz_account_decision.html" with state=mod_state current_reason=mod_reason action_url=mod_url can_delete=False %}
   {% else %}
     <p class="kz-panel-body kz-muted">{% translate "Bu hesap bir yöneticiye ya da sana ait; buradan engellenemez." %}</p>
   {% endif %}

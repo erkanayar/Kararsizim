@@ -98,3 +98,51 @@ class BanTests(TestCase):
         running.refresh_from_db()
         self.assertIsNone(old.banned_until)
         self.assertIsNotNone(running.banned_until)
+
+
+class ReasonTests(TestCase):
+    def test_reason_is_shown_at_login_with_correct_password_only(self):
+        user = make_user("sebepli")
+        moderation.ban(user, 3, "Spam paylaştın.")
+        self.assertContains(login(self.client, "sebepli"), "Sebep: Spam paylaştın.")
+        self.assertNotContains(login(self.client, "sebepli", "yanlis-parola"), "Spam paylaştın")
+
+    def test_reason_is_escaped(self):
+        user = make_user("kacis")
+        moderation.close(user, "<b>kalın</b>")
+        response = login(self.client, "kacis")
+        self.assertContains(response, "&lt;b&gt;kalın&lt;/b&gt;")
+        self.assertNotContains(response, "<b>kalın</b>")
+
+    def test_empty_reason_gets_the_generic_text_and_is_cleaned(self):
+        user = make_user("bos")
+        moderation.ban(user, 1, "   ")
+        self.assertEqual(user.moderation_reason, moderation.GENERIC_REASON)
+        moderation.close(user, "  çok   boşluklu \n metin ")
+        self.assertEqual(user.moderation_reason, "çok boşluklu metin")
+        moderation.ban(user, 1, "x" * 1000)
+        self.assertEqual(len(user.moderation_reason), moderation.REASON_MAX_LENGTH)
+
+    def test_suggestion_follows_the_most_common_report_reason(self):
+        self.assertEqual(moderation.suggested_reason(["spam", "hakaret", "hakaret"]),
+                         moderation.SUGGESTED_REASONS["hakaret"])
+        self.assertEqual(moderation.suggested_reason(["diger"]), moderation.GENERIC_REASON)
+        self.assertEqual(moderation.suggested_reason([]), moderation.GENERIC_REASON)
+
+    def test_lift_and_expiry_clear_the_reason_but_closed_accounts_keep_it(self):
+        lifted = make_user("acilan")
+        moderation.ban(lifted, 7, "Sebep")
+        moderation.lift(lifted)
+        lifted.refresh_from_db()
+        self.assertEqual(lifted.moderation_reason, "")
+
+        expired = make_user("biten")
+        closed = make_user("kapali")
+        moderation.ban(expired, 1, "Eski sebep", now=timezone.now() - timedelta(days=3))
+        moderation.ban(closed, 1, now=timezone.now() - timedelta(days=3))
+        moderation.close(closed, "Kapatma sebebi")
+        moderation.clear_expired_bans()
+        expired.refresh_from_db()
+        closed.refresh_from_db()
+        self.assertEqual(expired.moderation_reason, "")
+        self.assertEqual(closed.moderation_reason, "Kapatma sebebi")

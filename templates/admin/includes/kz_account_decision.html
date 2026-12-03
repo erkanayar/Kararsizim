@@ -1,0 +1,40 @@
+{% load i18n %}{% comment %}
+Ban / close / lift box, shared by the report review page and the user change page.
+Needs: state ("active" | "banned" | "closed"), current_reason, suggested_reason,
+ban_days, reason_max, action_url ("" = this page), can_delete (adds "also delete").
+Ban and close share one form, so they share the reason box; each button carries
+its own confirmation (confirm-dialog.js reads the submitter's data-confirm).
+{% endcomment %}
+<div class="kz-actions">
+  {% if state != "active" %}
+    {% if current_reason %}<p class="kz-help"><strong>{% translate "Kişiye gösterilen sebep" %}:</strong> {{ current_reason }}</p>{% endif %}
+    <form method="post"{% if action_url %} action="{{ action_url }}"{% endif %} data-confirm="{% translate 'Hesap yeniden açılacak; kişi hemen giriş yapabilecek.' %}" data-confirm-title="{% translate 'Hesap yeniden açılsın mı?' %}" data-confirm-ok="{% translate 'Evet, aç' %}" data-confirm-cancel="{% translate 'Vazgeç' %}">
+      {% csrf_token %}<input type="hidden" name="action" value="lift">
+      <button type="submit" class="kz-btn kz-btn-primary">↺ {% if state == "banned" %}{% translate "Engeli kaldır" %}{% else %}{% translate "Hesabı yeniden aç" %}{% endif %}</button>
+    </form>
+  {% endif %}
+  {% if state != "closed" %}
+    <form method="post"{% if action_url %} action="{{ action_url }}"{% endif %} class="kz-decision">
+      {% csrf_token %}
+      <label class="kz-field" for="kz-reason">
+        <span class="kz-field-label">{% translate "Sebep (kişiye girişte gösterilir)" %}</span>
+        <textarea id="kz-reason" name="reason" rows="3" maxlength="{{ reason_max }}">{{ suggested_reason }}</textarea>
+        <span class="kz-help">{% translate "Şikâyetlere göre hazır yazıldı; istersen değiştir. Boş bırakırsan genel bir sebep yazılır. E-posta gönderilmez." %}</span>
+      </label>
+      {% if can_delete %}<label class="kz-check"><input type="checkbox" name="delete_content" value="1"> {% translate "Şikâyet edilen içeriği de sil" %}</label>{% endif %}
+      <fieldset>
+        <legend>⏳ {% translate "Geçici engelle" %}</legend>
+        <div class="kz-seg">
+          {% for d in ban_days %}
+            <label><input type="radio" name="days" value="{{ d }}" {% if d == 3 %}checked{% endif %}><span>{% blocktranslate count n=d %}{{ n }} gün{% plural %}{{ n }} gün{% endblocktranslate %}</span></label>
+          {% endfor %}
+        </div>
+      </fieldset>
+      <div class="kz-btn-row">
+        <button type="submit" name="action" value="ban" class="kz-btn kz-btn-warn" data-confirm="{% translate 'Kişi seçtiğin süre boyunca giriş yapamayacak; açık oturumları hemen kapanır.' %}" data-confirm-title="{% translate 'Geçici engel konsun mu?' %}" data-confirm-ok="{% translate 'Evet, engelle' %}" data-confirm-tone="warn" data-confirm-cancel="{% translate 'Vazgeç' %}">{% if state == "banned" %}{% translate "Engeli bu süreyle yenile" %}{% else %}{% translate "Engelle" %}{% endif %}</button>
+        <button type="submit" name="action" value="close" class="kz-btn kz-btn-danger" data-confirm="{% translate 'Hesap sen yeniden açana kadar kapalı kalacak; kişi giriş yapamaz. İçerikleri silinmez.' %}" data-confirm-title="{% translate 'Hesap kapatılsın mı?' %}" data-confirm-ok="{% translate 'Evet, kapat' %}" data-confirm-tone="danger" data-confirm-cancel="{% translate 'Vazgeç' %}">⛔ {% translate "Hesabı kalıcı kapat" %}</button>
+      </div>
+      <p class="kz-help">{% translate "Kalıcı kapatma ağır ya da tekrarlanan ihlaller içindir; istediğinde yeniden açabilirsin." %}</p>
+    </form>
+  {% endif %}
+</div>

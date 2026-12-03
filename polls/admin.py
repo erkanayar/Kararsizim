@@ -340,6 +340,10 @@ class ReportAdmin(admin.ModelAdmin):
                 and request.user.has_perm("accounts.change_user"),
             "can_delete": request.user.has_perm(f"polls.delete_{model._meta.model_name}"),
             "ban_days": moderation.BAN_DAYS,
+            "reason_max": moderation.REASON_MAX_LENGTH,
+            # The reason box starts with a text matching the reports; the
+            # moderator may keep it, edit it or write their own.
+            "suggested_reason": moderation.suggested_reason(r.reason for r in reports),
             "site_url_target": reverse("poll_detail", args=[poll.pk])
                 + (f"#yorum-{target.pk}" if kind == "yorum" else ""),
             "user_admin_url": reverse("admin:accounts_user_change", args=[author.pk]),
@@ -353,6 +357,7 @@ class ReportAdmin(admin.ModelAdmin):
         here = request.path
         label = _g("Yorum") if kind == "yorum" else _g("Anket")
         delete_too = request.POST.get("delete_content") == "1"
+        reason = request.POST.get("reason", "")
 
         def delete_target():
             if not request.user.has_perm(f"polls.delete_{target._meta.model_name}"):
@@ -383,7 +388,7 @@ class ReportAdmin(admin.ModelAdmin):
             if action == "ban":
                 try:
                     days = int(request.POST.get("days", ""))
-                    moderation.ban(author, days)
+                    moderation.ban(author, days, reason)
                 except ValueError:
                     return HttpResponseBadRequest()
                 self.message_user(request, _g(
@@ -392,7 +397,7 @@ class ReportAdmin(admin.ModelAdmin):
                      "until": date_format(timezone.localtime(author.banned_until), "j F Y H:i")},
                     messages.SUCCESS)
             elif action == "close":
-                moderation.close(author)
+                moderation.close(author, reason)
                 self.message_user(request, _g("@%(user)s hesabı kapatıldı.") % {"user": author.username},
                                   messages.SUCCESS)
             else:

@@ -347,3 +347,41 @@ body.dashboard #content { width: auto; max-width: 1440px; }
 /* Django underlines content links with a high-specificity :not() list; our buttons and row links stay plain. */
 #content #content-main a.kz-btn, #content #content-main a.kz-inbox-text, #content #content-main a.kz-link { text-decoration: none; }
 #content #content-main a.kz-inbox-text:hover, #content #content-main a.kz-link:hover { text-decoration: underline; }
+
+/* ---- confirm dialog (static/js/confirm-dialog.js, the site's own; replaces the browser's confirm box) ---- */
+.confirm-dialog {
+  width: min(28rem, calc(100vw - 2rem)); padding: 22px 24px; border: 1px solid var(--kz-border);
+  border-radius: 16px; background: var(--kz-surface); color: var(--kz-text);
+  box-shadow: 0 20px 50px rgb(20 20 43 / .25);
+}
+.confirm-dialog::backdrop { background: rgb(20 20 43 / .5); }
+#container .confirm-dialog h2.confirm-title, .confirm-dialog .confirm-title {
+  margin: 0 0 8px; padding: 0; background: none; font-size: 1.125rem; font-weight: 700; color: var(--kz-text);
+  text-transform: none; letter-spacing: 0;
+}
+.confirm-dialog .confirm-text { margin: 0 0 20px; color: var(--kz-muted); font-size: .9rem; line-height: 1.5; }
+.confirm-dialog .confirm-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+.confirm-dialog .btn {
+  padding: 9px 18px; border-radius: 10px; border: 1px solid var(--primary); background: var(--primary);
+  color: var(--primary-fg); font: inherit; font-size: .875rem; font-weight: 650; cursor: pointer;
+}
+.confirm-dialog .btn:hover { filter: brightness(.95); }
+.confirm-dialog .btn-soft { background: var(--kz-soft); border-color: var(--kz-soft); color: var(--kz-text); }
+.confirm-dialog .btn-danger { background: var(--delete-button-bg); border-color: var(--delete-button-bg); color: var(--button-fg); }
+.confirm-dialog .btn-warn { background: var(--kz-warn); border-color: var(--kz-warn); color: var(--kz-on-warn); }
+.confirm-dialog .btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+@keyframes kz-confirm-in { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: no-preference) {
+  .confirm-dialog[open] { animation: kz-confirm-in .15s ease-out; }
+}
+/* ban / close box (templates/admin/includes/kz_account_decision.html) */
+.kz-actions form.kz-decision { align-items: stretch; }
+.kz-field { display: flex; flex-direction: column; gap: 6px; }
+.kz-field-label { font-weight: 700; color: var(--kz-text); font-size: .8125rem; }
+.kz-field textarea {
+  width: 100%; box-sizing: border-box; resize: vertical; min-height: 70px; padding: 8px 10px;
+  border: 1px solid var(--border-color); border-radius: 10px; background: var(--kz-surface); color: var(--kz-text);
+  font: inherit; font-size: .875rem; line-height: 1.45;
+}
+.kz-field textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
+.kz-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }

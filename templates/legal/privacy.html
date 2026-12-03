@@ -16,7 +16,7 @@
 
   <h2>2. İşlediğimiz veriler</h2>
   <ul>
-    <li><strong>Hesap bilgileri:</strong> e-posta adresin, kullanıcı adın, parolan (yalnızca geri çevrilemez biçimde, şifrelenmiş olarak saklanır), isteğe bağlı profil yazın, seçtiğin avatar, e-posta adresinin doğrulanıp doğrulanmadığı ve hesabına geçici bir engel konduysa engelin bitiş zamanı.</li>
+    <li><strong>Hesap bilgileri:</strong> e-posta adresin, kullanıcı adın, parolan (yalnızca geri çevrilemez biçimde, şifrelenmiş olarak saklanır), isteğe bağlı profil yazın, seçtiğin avatar, e-posta adresinin doğrulanıp doğrulanmadığı ve hesabına engel konduysa ya da hesabın kapatıldıysa engelin bitiş zamanı ve yöneticinin yazdığı sebep (bu sebebi yalnızca sen, doğru parolayla giriş yapmaya çalıştığında görürsün).</li>
     <li><strong>Paylaştığın içerik:</strong> açtığın anketler, verdiğin oylar, yazdığın yorumlar, yaptığın içerik bildirimleri ve sana gelen yorum bildirimleri.</li>
     <li><strong>Misafir oyları:</strong> giriş yapmadan oy verirsen, aynı ankete iki kez oy verilmesin diye tarayıcına rastgele bir kimlik içeren bir çerez koyarız. Bu kimlik adını veya e-posta adresini içermez; yalnızca o tarayıcıdan verilen oyları birbirine bağlar.</li>
     <li><strong>Teknik veriler:</strong> IP adresin ve şifre sıfırlama istendiğinde e-posta adresinden üretilen, geri çevrilemeyen bir özet (hash). Yalnızca güvenlik için kullanılır: hatalı giriş denemelerini, aşırı oy, kayıt ve şifre sıfırlama isteklerini sınırlamak için. Ayrıca barındırma sağlayıcımız her istekte standart sunucu kayıtları tutar.</li>
@@ -54,7 +54,7 @@
     <li>Hesap bilgilerin ve içeriğin, hesabın silinene kadar saklanır. Bir anketi veya yorumu sildiğinde hemen kalıcı olarak silinir.</li>
     <li>Hesabını <a href="{% url 'account_settings' %}#hesabi-sil">Ayarlar</a> sayfasından istediğin zaman silebilirsin. O anda hesabın, anketlerin (aldıkları oy ve yorumlarla birlikte), verdiğin oylar, yorumların, bildirimlerin ve yaptığın içerik bildirimleri kalıcı olarak silinir. Silme işlemini doğrulamak için e-posta adresine tek bir bilgilendirme maili gönderilir, adresin ardından saklanmaz.</li>
     <li>Güvenlik amacıyla tutulan IP kayıtları ve adres özetleri 1 gün sonra silinmeye başlar; her gün çalışan otomatik temizlikle en geç 2 gün içinde silinir.</li>
-    <li>Geçici bir engelin bitiş zamanı, engel bitince her gün çalışan otomatik temizlikle silinir.</li>
+    <li>Geçici bir engelin bitiş zamanı ve sebebi, engel bitince her gün çalışan otomatik temizlikle silinir; engel kaldırılınca ya da hesap yeniden açılınca hemen silinir. Kapatılan bir hesabın sebebi, hesap açık kalana ya da silinene kadar saklanır.</li>
     <li>Yönetim panelinde yapılan değişikliklerin kaydı (örneğin silinen bir yorumun ilk kısmı, bir anketin sorusu veya bir kullanıcı adı) 90 gün sonra her gün çalışan otomatik temizlikle silinir.</li>
     <li>Barındırma sağlayıcısının sunucu kayıtları, sağlayıcının kendi süreleri boyunca (genelde birkaç gün) tutulur.</li>
   </ul>

@@ -455,3 +455,10 @@ a.kz-nav-item:hover .kz-nav-text strong { color: var(--link-fg); }
 #changelist .actions .kz-act-danger { color: var(--error-fg); }
 #changelist .actions .kz-act-danger:hover { background: var(--kz-danger-soft); border-color: var(--error-fg); color: var(--error-fg); }
 #changelist .actions.kz-actions-bar .action-counter { margin-left: auto; color: var(--kz-muted); font-size: .8125rem; }
+/* "delete the account" box under the ban/close decision */
+.kz-actions form.kz-danger-zone {
+  align-items: flex-start; gap: 6px; margin-top: 4px; padding: 12px 14px; border: 1px solid var(--error-fg);
+  border-radius: 12px; background: var(--kz-danger-soft);
+}
+.kz-actions form + form.kz-danger-zone { border-top: 1px solid var(--error-fg); padding-top: 12px; }
+.kz-danger-zone .kz-field-label { color: var(--error-fg); }

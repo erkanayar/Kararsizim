@@ -20,7 +20,7 @@ from django.urls import reverse, reverse_lazy
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from . import throttle
+from . import moderation, throttle
 from .forms import (AccountDeleteForm, AvatarForm, BioForm, LoginForm, RegisterForm,
                     ResetRequestForm, UsernameChangeForm)
 from .models import RateEvent
@@ -217,9 +217,7 @@ def _delete_account(request, form):
         return None
 
     email, username, pk = user.email, user.username, user.pk
-    with transaction.atomic():
-        RateEvent.objects.filter(key=str(pk), scope__in=USER_KEYED_SCOPES).delete()
-        user.delete()
+    moderation.delete_account(user)
     logout(request)
     notify_account_deleted(email, username)
     messages.success(request, "Hesabın ve sana ait tüm içerik silindi. Görüşmek üzere!")

@@ -8,6 +8,7 @@ own account: that could lock the site's owners out.
 from collections import Counter
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Case, F, Value, When
 from django.utils import timezone
 
@@ -113,3 +114,20 @@ def clear_expired_bans(now=None):
         banned_until=None,
         moderation_reason=Case(When(is_active=False, then=F("moderation_reason")), default=Value("")),
     )
+
+
+def delete_account(user):
+    """Delete an account and everything that belongs to it, in one transaction.
+
+    Used by the user's own deletion (accounts.views) and by the admin. Every
+    model pointing at the user goes by ON DELETE CASCADE: their polls (with
+    choices, all votes and comments on them and their reports), their votes,
+    comments, reports and notifications. Rate-limit rows keyed by the user id
+    have no foreign key, so they are removed here explicitly.
+    """
+    from .models import RateEvent
+    from .views import USER_KEYED_SCOPES
+
+    with transaction.atomic():
+        RateEvent.objects.filter(key=str(user.pk), scope__in=USER_KEYED_SCOPES).delete()
+        user.delete()

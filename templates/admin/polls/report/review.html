@@ -110,7 +110,7 @@
     <section class="kz-panel">
       <header class="kz-panel-head"><h2>{% translate "Hesap için karar" %}</h2></header>
       {% if can_moderate %}
-        {% include "admin/includes/kz_account_decision.html" with state=author_state current_reason=author.moderation_reason action_url="" %}
+        {% include "admin/includes/kz_account_decision.html" with state=author_state current_reason=author.moderation_reason action_url="" can_delete_account=can_delete_account target_user=author del_polls=author_polls del_comments=author_comments %}
       {% else %}
         <p class="kz-panel-body kz-muted">{% translate "Bu hesap bir yöneticiye ya da sana ait; buradan engellenemez." %}</p>
       {% endif %}

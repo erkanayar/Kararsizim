@@ -11,8 +11,8 @@ from django.urls import reverse
 from django.utils import timezone, translation
 
 from accounts import moderation
-from accounts.models import LoginAttempt
-from polls.models import Choice, Comment, Poll, Report, Vote
+from accounts.models import LoginAttempt, RateEvent
+from polls.models import Choice, Comment, Notification, Poll, Report, Vote
 from scripts.compile_messages import compile_file, parse_po
 
 from .admin_site import ADMIN_LANGUAGE_SESSION_KEY
@@ -37,6 +37,38 @@ def action(client, model_url, name, objects):
     return client.post(model_url, {
         "action": name, "_selected_action": [str(o.pk) for o in objects],
     }, follow=True)
+
+
+def fill_account(user, other):
+    """Give `user` one of everything that belongs to an account; `other` interacts with it."""
+    own = make_poll(user, "Silinecek kişinin anketi?")
+    Vote.objects.create(poll=own, choice=own.choices.first(), user=other)
+    Comment.objects.create(poll=own, author=other, text="başkasının yorumu")
+    theirs = make_poll(other, "Başkasının anketi?")
+    Vote.objects.create(poll=theirs, choice=theirs.choices.first(), user=user)
+    comment = Comment.objects.create(poll=theirs, author=user, text="silinecek yorum")
+    Notification.objects.create(recipient=other, comment=comment)
+    Report.objects.create(reporter=user, poll=theirs, reason="spam")
+    Report.objects.create(reporter=other, comment=comment, reason="hakaret")
+    RateEvent.objects.create(scope="username", key=str(user.pk), created_at=timezone.now())
+    RateEvent.objects.create(scope="verify-mail", key=str(user.pk), created_at=timezone.now())
+    return theirs
+
+
+def assert_account_gone(test, pk, other, theirs):
+    test.assertFalse(User.objects.filter(pk=pk).exists())
+    test.assertFalse(Poll.objects.filter(author_id=pk).exists())
+    test.assertFalse(Comment.objects.filter(author_id=pk).exists())
+    test.assertFalse(Vote.objects.filter(user_id=pk).exists())
+    test.assertFalse(Report.objects.filter(reporter_id=pk).exists())
+    test.assertFalse(RateEvent.objects.filter(key=str(pk)).exists())
+    test.assertFalse(Notification.objects.exists())  # it pointed at the deleted comment
+    # Votes and comments of others on the deleted polls went with them; the rest stays.
+    test.assertEqual(list(Poll.objects.values_list("pk", flat=True)), [theirs.pk])
+    test.assertFalse(Vote.objects.filter(user=other).exists())
+    test.assertFalse(Comment.objects.exists())
+    test.assertTrue(User.objects.filter(pk=other.pk).exists())
+    test.assertFalse(Report.objects.exists())  # the report on the deleted comment too
 
 
 class AdminTestCase(TestCase):
@@ -350,6 +382,46 @@ class UserAdminTests(AdminTestCase):
         self.assertContains(page, "Bu işlem geri alınamaz")
         self.assertContains(page, "Evet, kalıcı olarak sil")
         self.assertContains(page, "Geçici engelle")
+
+    def test_delete_account_from_the_user_page_removes_everything(self):
+        from django.contrib.admin.models import LogEntry
+        target, other = make_user("silinecek"), make_user("diger")
+        theirs = fill_account(target, other)
+        page = self.client.get(reverse("admin:accounts_user_change", args=[target.pk]))
+        self.assertContains(page, "Hesabı ve tüm içeriğini sil")
+        self.assertContains(page, 'data-confirm-title="Hesap tamamen silinsin mi?"')
+        pk = target.pk
+        response = self.client.post(reverse("admin:accounts_user_moderate", args=[pk]),
+                                    {"action": "delete_account"}, follow=True)
+        self.assertRedirects(response, self.url)
+        self.assertContains(response, "@silinecek hesabı ve ona ait her şey silindi.")
+        assert_account_gone(self, pk, other, theirs)
+        self.assertTrue(LogEntry.objects.filter(object_id=str(pk), object_repr="@silinecek").exists())
+
+    def test_django_delete_page_also_removes_rate_rows(self):
+        target, other = make_user("silinecek"), make_user("diger")
+        theirs = fill_account(target, other)
+        pk = target.pk
+        self.client.post(reverse("admin:accounts_user_delete", args=[pk]), {"post": "yes"})
+        assert_account_gone(self, pk, other, theirs)
+
+    def test_delete_account_refuses_self_staff_and_missing_permission(self):
+        boss = make_user("patron2", is_staff=True)
+        for target in (self.admin, boss):
+            with self.subTest(target=target.username):
+                url = reverse("admin:accounts_user_moderate", args=[target.pk])
+                self.assertEqual(self.client.post(url, {"action": "delete_account"}).status_code, 403)
+                self.assertTrue(User.objects.filter(pk=target.pk).exists())
+        victim = make_user("kurban")
+        editor = make_user("editor", is_staff=True)
+        editor.user_permissions.add(Permission.objects.get(codename="change_user"),
+                                    Permission.objects.get(codename="view_user"))
+        self.client.force_login(editor)
+        page = self.client.get(reverse("admin:accounts_user_change", args=[victim.pk]))
+        self.assertNotContains(page, "Hesabı ve tüm içeriğini sil")
+        url = reverse("admin:accounts_user_moderate", args=[victim.pk])
+        self.assertEqual(self.client.post(url, {"action": "delete_account"}).status_code, 403)
+        self.assertTrue(User.objects.filter(pk=victim.pk).exists())
 
     def test_mark_email_verified(self):
         target = make_user("dogrulanacak")
@@ -691,6 +763,30 @@ class ReportAdminTests(AdminTestCase):
         self.author.refresh_from_db()
         self.assertIsNone(self.author.banned_until)
         self.assertTrue(Poll.objects.filter(pk=self.poll.pk).exists())
+
+    def test_delete_account_from_the_review_page(self):
+        other = make_user("diger")
+        Report.objects.create(reporter=self.reporter, comment=self.comment, reason="hakaret")
+        url = self.review("yorum", self.comment)
+        self.assertContains(self.client.get(url), "Hesabı ve tüm içeriğini sil")
+        pk = self.author.pk
+        response = self.client.post(url, {"action": "delete_account"})
+        self.assertRedirects(response, self.url)
+        self.assertFalse(User.objects.filter(pk=pk).exists())
+        self.assertFalse(Poll.objects.exists())
+        self.assertFalse(Report.objects.exists())
+        self.assertTrue(User.objects.filter(pk=other.pk).exists())
+
+    def test_review_delete_account_needs_permission(self):
+        Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
+        mod = make_user("moderator", is_staff=True)
+        mod.user_permissions.add(*Permission.objects.filter(codename__in=[
+            "view_report", "change_report", "change_user", "view_user"]))
+        self.client.force_login(mod)
+        url = self.review("anket", self.poll)
+        self.assertNotContains(self.client.get(url), "Hesabı ve tüm içeriğini sil")
+        self.assertEqual(self.client.post(url, {"action": "delete_account"}).status_code, 403)
+        self.assertTrue(User.objects.filter(pk=self.author.pk).exists())
 
     def test_reports_cannot_be_added_or_edited(self):
         report = Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")

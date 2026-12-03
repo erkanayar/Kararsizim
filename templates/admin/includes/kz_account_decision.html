@@ -1,7 +1,8 @@
 {% load i18n %}{% comment %}
 Ban / close / lift box, shared by the report review page and the user change page.
 Needs: state ("active" | "banned" | "closed"), current_reason, suggested_reason,
-ban_days, reason_max, action_url ("" = this page), can_delete (adds "also delete").
+ban_days, reason_max, action_url ("" = this page), can_delete (adds "also delete"),
+can_delete_account + target_user + del_polls + del_comments (the "delete the account" box).
 Ban and close share one form, so they share the reason box; each button carries
 its own confirmation (confirm-dialog.js reads the submitter's data-confirm).
 {% endcomment %}
@@ -35,6 +36,16 @@ its own confirmation (confirm-dialog.js reads the submitter's data-confirm).
         <button type="submit" name="action" value="close" class="kz-btn kz-btn-danger" data-confirm="{% translate 'Hesap sen yeniden açana kadar kapalı kalacak; kişi giriş yapamaz. İçerikleri silinmez.' %}" data-confirm-title="{% translate 'Hesap kapatılsın mı?' %}" data-confirm-ok="{% translate 'Evet, kapat' %}" data-confirm-tone="danger" data-confirm-cancel="{% translate 'Vazgeç' %}">⛔ {% translate "Hesabı kalıcı kapat" %}</button>
       </div>
       <p class="kz-help">{% translate "Kalıcı kapatma ağır ya da tekrarlanan ihlaller içindir; istediğinde yeniden açabilirsin." %}</p>
+    </form>
+  {% endif %}
+  {% if can_delete_account %}
+    <form method="post"{% if action_url %} action="{{ action_url }}"{% endif %} class="kz-danger-zone"
+          data-confirm="{% blocktranslate with name=target_user.username %}@{{ name }} hesabı ve ona ait her şey kalıcı olarak silinecek: anketleri (aldıkları oy ve yorumlarla), oyları, yorumları, yaptığı şikâyetler ve bildirimleri. Bu işlem geri alınamaz.{% endblocktranslate %}"
+          data-confirm-title="{% translate 'Hesap tamamen silinsin mi?' %}" data-confirm-ok="{% translate 'Evet, hesabı sil' %}" data-confirm-tone="danger" data-confirm-cancel="{% translate 'Vazgeç' %}">
+      {% csrf_token %}<input type="hidden" name="action" value="delete_account">
+      <span class="kz-field-label">🗑 {% translate "Hesabı sil" %}</span>
+      <p class="kz-help">{% blocktranslate with p=del_polls c=del_comments %}Hesap ve ona ait her şey kalıcı olarak silinir: {{ p }} anket (oy ve yorumlarıyla), {{ c }} yorum, verdiği oylar, şikâyetleri ve bildirimleri. Geri alınamaz; kişiye e-posta gönderilmez.{% endblocktranslate %}</p>
+      <button type="submit" class="kz-btn kz-btn-danger">🗑 {% translate "Hesabı ve tüm içeriğini sil" %}</button>
     </form>
   {% endif %}
 </div>

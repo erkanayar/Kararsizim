@@ -698,3 +698,25 @@ msgstr "Delete selected"
 
 msgid "Evet, uygula"
 msgstr "Yes, apply"
+
+# Delete an account from the admin (moderation box).
+msgid "@%(user)s hesabı ve ona ait her şey silindi."
+msgstr "@%(user)s and everything that belonged to them was deleted."
+
+msgid "@%(name)s hesabı ve ona ait her şey kalıcı olarak silinecek: anketleri (aldıkları oy ve yorumlarla), oyları, yorumları, yaptığı şikâyetler ve bildirimleri. Bu işlem geri alınamaz."
+msgstr "@%(name)s and everything that belongs to them will be deleted for good: their polls (with their votes and comments), votes, comments, reports and notifications. This cannot be undone."
+
+msgid "Hesap tamamen silinsin mi?"
+msgstr "Delete the account completely?"
+
+msgid "Evet, hesabı sil"
+msgstr "Yes, delete the account"
+
+msgid "Hesabı sil"
+msgstr "Delete the account"
+
+msgid "Hesap ve ona ait her şey kalıcı olarak silinir: %(p)s anket (oy ve yorumlarıyla), %(c)s yorum, verdiği oylar, şikâyetleri ve bildirimleri. Geri alınamaz; kişiye e-posta gönderilmez."
+msgstr "The account and everything that belongs to it is deleted for good: %(p)s polls (with their votes and comments), %(c)s comments, their votes, reports and notifications. This cannot be undone; no e-mail is sent."
+
+msgid "Hesabı ve tüm içeriğini sil"
+msgstr "Delete the account and all its content"

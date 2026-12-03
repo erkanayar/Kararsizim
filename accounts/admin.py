@@ -64,6 +64,13 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
     actions = ["suspend", "reactivate", "mark_email_verified"]
     change_form_template = "admin/accounts/user/change_form.html"
 
+    def delete_model(self, request, obj):
+        moderation.delete_account(obj)
+
+    def delete_queryset(self, request, queryset):
+        for user in queryset:
+            moderation.delete_account(user)
+
     def get_urls(self):
         view = self.admin_site.admin_view(self.moderate_view)
         return [
@@ -87,6 +94,10 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
                 "ban_days": moderation.BAN_DAYS,
                 "reason_max": moderation.REASON_MAX_LENGTH,
                 "mod_reason": target.moderation_reason,
+                "can_delete_account": moderation.can_moderate(request.user, target)
+                    and self.has_delete_permission(request, target),
+                "del_polls": target.polls.count(),
+                "del_comments": target.comments.count(),
                 "suggested_reason": moderation.suggested_reason(
                     [r for r, _p, _c in reports], moderation.kind_of((p, c) for _r, p, c in reports)),
             }
@@ -101,6 +112,15 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
                 and moderation.can_moderate(request.user, target)):
             raise PermissionDenied
         action = request.POST.get("action")
+        if action == "delete_account":
+            if not self.has_delete_permission(request, target):
+                raise PermissionDenied
+            name = target.username
+            self.log_deletions(request, User.objects.filter(pk=target.pk))  # before the row goes
+            moderation.delete_account(target)
+            self.message_user(request, _g("@%(user)s hesabı ve ona ait her şey silindi.") % {"user": name},
+                              messages.SUCCESS)
+            return HttpResponseRedirect(reverse("admin:accounts_user_changelist"))
         if action == "ban":
             try:
                 days = int(request.POST.get("days", ""))

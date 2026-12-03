@@ -339,6 +339,8 @@ class ReportAdmin(admin.ModelAdmin):
             "can_moderate": moderation.can_moderate(request.user, author)
                 and request.user.has_perm("accounts.change_user"),
             "can_delete": request.user.has_perm(f"polls.delete_{model._meta.model_name}"),
+            "can_delete_account": moderation.can_moderate(request.user, author)
+                and request.user.has_perm("accounts.delete_user"),
             "ban_days": moderation.BAN_DAYS,
             "reason_max": moderation.REASON_MAX_LENGTH,
             # The reason box starts with a text matching the reports; the
@@ -375,6 +377,17 @@ class ReportAdmin(admin.ModelAdmin):
         if action == "delete":
             delete_target()
             self.message_user(request, _g("%(what)s silindi.") % {"what": label}, messages.SUCCESS)
+            return HttpResponseRedirect(inbox)
+        if action == "delete_account":
+            if not (moderation.can_moderate(request.user, author)
+                    and request.user.has_perm("accounts.delete_user")):
+                raise PermissionDenied
+            from accounts.models import User
+            name = author.username
+            self.admin_site.get_model_admin(User).log_deletions(request, User.objects.filter(pk=author.pk))
+            moderation.delete_account(author)  # takes the reported content with it
+            self.message_user(request, _g("@%(user)s hesabı ve ona ait her şey silindi.") % {"user": name},
+                              messages.SUCCESS)
             return HttpResponseRedirect(inbox)
         if action in ("ban", "close", "lift"):
             if not (moderation.can_moderate(request.user, author)

@@ -16,7 +16,7 @@
     {% endif %}
   </header>
   {% if mod_allowed %}
-    {% include "admin/includes/kz_account_decision.html" with state=mod_state current_reason=mod_reason action_url=mod_url can_delete=False %}
+    {% include "admin/includes/kz_account_decision.html" with state=mod_state current_reason=mod_reason action_url=mod_url can_delete=False target_user=original %}
   {% else %}
     <p class="kz-panel-body kz-muted">{% translate "Bu hesap bir yöneticiye ya da sana ait; buradan engellenemez." %}</p>
   {% endif %}

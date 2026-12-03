@@ -587,12 +587,6 @@ msgid "Şikâyetlere göre hazır yazıldı; istersen değiştir. Boş bırakır
 msgstr "Pre-filled from the reports (in Turkish, as the person sees it); change it if you like. Left empty, a general reason is used. No e-mail is sent."
 
 # Admin home page (redesign 2026-12-03).
-msgid "Merhaba @%(name)s"
-msgstr "Hello @%(name)s"
-
-msgid "Bekleyen işler üstte, sitenin durumu ve son hareketler altta. Bir bölüme gitmek için «Yönetim bölümleri» listesini kullan."
-msgstr "Open tasks at the top, the site's numbers and recent activity below. Use the «Sections» list to go to a section."
-
 msgid "Şikâyetleri incele"
 msgstr "Review reports"
 
@@ -720,3 +714,20 @@ msgstr "The account and everything that belongs to it is deleted for good: %(p)s
 
 msgid "Hesabı ve tüm içeriğini sil"
 msgstr "Delete the account and all its content"
+
+# Admin account menu.
+msgid "Hesap menüsü"
+msgstr "Account menu"
+
+msgid "Dil"
+msgstr "Language"
+
+# Django's own admin strings used in our account menu (Turkish comes from Django).
+msgid "View site"
+msgstr "View site"
+
+msgid "Change password"
+msgstr "Change password"
+
+msgid "Log out"
+msgstr "Log out"

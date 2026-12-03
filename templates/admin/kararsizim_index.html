@@ -1,6 +1,6 @@
 {% extends "admin/index.html" %}
 {% load i18n log %}
-{# Admin home (config.admin_site): greeting, what needs attention, site numbers, recent activity, and the models grouped into sections (dashboard_sections). Full width, no Django sidebar. #}
+{# Admin home (config.admin_site): what needs attention, site numbers, recent activity, and the models grouped into sections (dashboard_sections). Full width, no Django sidebar. #}
 
 {% block coltype %}colM{% endblock %}
 {% block sidebar %}{% endblock %}
@@ -9,17 +9,11 @@
 {% block content %}
 <div id="content-main" class="kz-home">
 
-  <header class="kz-hero">
-    <div>
-      <h1>{% blocktranslate with name=user.username %}Merhaba @{{ name }}{% endblocktranslate %}</h1>
-      <p class="kz-lead">{% translate "Bekleyen işler üstte, sitenin durumu ve son hareketler altta. Bir bölüme gitmek için «Yönetim bölümleri» listesini kullan." %}</p>
+  {% if stats.reports.total %}
+    <div class="kz-hero">
+      <a class="kz-btn kz-btn-primary" href="{% url 'admin:polls_report_changelist' %}">🚩 {% translate "Şikâyetleri incele" %} <span class="kz-pill">{{ stats.reports.total }}</span></a>
     </div>
-    <div class="kz-hero-actions">
-      {% if stats.reports.total %}
-        <a class="kz-btn kz-btn-primary" href="{% url 'admin:polls_report_changelist' %}">🚩 {% translate "Şikâyetleri incele" %} <span class="kz-pill">{{ stats.reports.total }}</span></a>
-      {% endif %}
-    </div>
-  </header>
+  {% endif %}
 
   {# ---- needs attention ---- #}
   <section class="kz-block" aria-labelledby="kz-attention-title">

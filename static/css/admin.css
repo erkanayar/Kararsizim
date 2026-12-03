@@ -180,7 +180,6 @@ body { background: var(--kz-bg); }
 #site-name { font-weight: 700; font-size: 1.25rem; }
 #site-name a { display: inline-flex; align-items: center; gap: .55rem; }
 .kz-logo { width: 30px; height: 30px; border-radius: 8px; }
-#user-tools { font-size: .75rem; letter-spacing: .02em; }
 div.breadcrumbs { padding: 10px 32px; border-bottom: 1px solid var(--kz-border); }
 #content { padding: 24px 32px; }
 #content h1 { font-weight: 700; font-size: 1.5rem; color: var(--kz-text); }
@@ -210,23 +209,42 @@ ul.messagelist li { border-radius: 10px; margin-bottom: 8px; }
 #nav-sidebar .module { box-shadow: none; }
 #nav-sidebar .current-app .section:link, #nav-sidebar .current-app .section:visited { color: var(--kz-text); }
 
-/* ---- language switch in the header ---- */
-.admin-lang { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgb(255 255 255 / .16); vertical-align: middle; }
+/* ---- header right side: theme button and account menu ---- */
+#container #header { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+#header #site-name { margin: 0; }
+#header #user-tools { display: flex; align-items: center; gap: 10px; margin: 0 0 0 auto; font-size: .875rem; font-weight: 500; letter-spacing: 0; text-transform: none; text-align: left; }
+#user-tools .theme-toggle { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; margin: 0; padding: 0; border-radius: 50%; }
+#user-tools .theme-toggle:hover { background: rgb(255 255 255 / .16); }
+.kz-menu { position: relative; }
+.kz-menu summary { display: flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgb(255 255 255 / .16); cursor: pointer; list-style: none; color: var(--header-link-color); }
+.kz-menu summary::-webkit-details-marker { display: none; }
+.kz-menu summary:hover, .kz-menu[open] summary { background: rgb(255 255 255 / .26); }
+.kz-menu summary .kz-avatar { margin: 0; }
+.kz-menu-caret { font-size: .75rem; }
+.kz-menu-panel { position: absolute; top: calc(100% + 8px); right: 0; z-index: 1000; width: 240px; padding: 6px; background: var(--kz-surface); color: var(--kz-text); border: 1px solid var(--kz-border); border-radius: 14px; box-shadow: 0 12px 32px rgb(0 0 0 / .22); }
+.kz-menu-who { display: flex; align-items: center; gap: 10px; padding: 8px 10px 12px; margin-bottom: 6px; border-bottom: 1px solid var(--kz-border); overflow-wrap: anywhere; }
+#header a.kz-menu-item, #header a.kz-menu-item:visited, #header #logout-form .kz-menu-item { display: flex; align-items: center; gap: 10px; width: 100%; box-sizing: border-box; padding: 10px; border: 0; border-radius: 8px; background: none; color: var(--kz-text); font: inherit; text-align: left; text-transform: none; letter-spacing: 0; text-decoration: none; cursor: pointer; }
+#header a.kz-menu-item:hover, #header a.kz-menu-item:focus, #header #logout-form .kz-menu-item:hover { background: var(--kz-soft); margin: 0; border: 0; }
+#header #logout-form .kz-menu-danger { color: var(--error-fg); }
+#header #logout-form .kz-menu-danger:hover { background: var(--kz-danger-soft); }
+#logout-form { display: block; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--kz-border); }
+.kz-menu-lang { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px; }
+.kz-menu-lang > span { display: flex; align-items: center; gap: 10px; }
+
+/* ---- language switch (inside the account menu) ---- */
+.admin-lang { display: inline-flex; gap: 2px; margin: 0; padding: 2px; border-radius: 999px; background: var(--kz-soft); }
 .admin-lang button {
-  background: none; border: 0; padding: 2px 9px; border-radius: 999px; cursor: pointer;
-  font: inherit; font-weight: 600; color: var(--header-link-color);
+  background: none; border: 0; padding: 3px 10px; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: .75rem; font-weight: 600; color: var(--kz-text);
 }
-.admin-lang button:hover { background: rgb(255 255 255 / .18); }
-.admin-lang button[aria-current="true"] { background: var(--header-link-color); color: var(--header-bg); cursor: default; }
+.admin-lang button:hover { background: var(--kz-surface); }
+.admin-lang button[aria-current="true"] { background: var(--primary); color: var(--primary-fg); cursor: default; }
 
 /* ---- dashboard (templates/admin/kararsizim_index.html) ---- */
 /* Django pins the dashboard to 600px (base.css ".dashboard #content"); use the full width. */
 body.dashboard #content { width: auto; max-width: 1440px; }
 .kz-home { display: flex; flex-direction: column; gap: 26px; }
-.kz-hero { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; }
-#content .kz-hero h1 { margin: 0 0 4px; font-size: 1.6rem; font-weight: 750; color: var(--kz-text); }
-.kz-hero .kz-lead { margin: 0; }
-.kz-hero-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.kz-hero { display: flex; justify-content: flex-end; }
 .kz-pill { display: inline-block; min-width: 1.4em; padding: 1px 7px; border-radius: 999px; background: var(--primary-fg); color: var(--primary); font-size: .75rem; font-weight: 750; text-align: center; }
 #content h2.kz-block-title {
   margin: 0 0 10px; padding: 0; background: none; font-size: .75rem; font-weight: 700; color: var(--kz-muted);

@@ -1,5 +1,5 @@
 {% extends "admin/base.html" %}
-{# Kararsızım admin: our own title, stylesheet and a Türkçe / English switch (config.admin_site). #}
+{# Kararsızım admin: our own title, stylesheet and account menu with a Türkçe / English switch (config.admin_site). #}
 
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
 
@@ -8,6 +8,7 @@
 {% block extrahead %}{{ block.super }}{% include "partials/_icons.html" %}
 <script src="{% asset 'js/confirm-dialog.js' %}" defer></script>
 <script src="{% asset 'js/admin-actions.js' %}" defer></script>
+<script src="{% asset 'js/user-menu.js' %}" defer></script>
 {% endblock %}
 
 {% block branding %}
@@ -17,19 +18,43 @@
 {% endif %}
 {% endblock %}
 
-{# Greet by @username: Django would show the e-mail address (our USERNAME_FIELD). #}
-{% block welcome-msg %}{% load i18n %}{% translate 'Welcome,' %} <strong>@{{ user.username }}</strong>.{% endblock %}
-
-{% block userlinks %}
-  <form class="admin-lang" method="post" action="{% url 'admin:set_language' %}">
-    {% csrf_token %}
-    <input type="hidden" name="next" value="{{ request.get_full_path }}">
-    {% for code, name in admin_languages %}
-      <button type="submit" name="language" value="{{ code }}" lang="{{ code }}"
-              title="{{ name }}"{% if code == admin_language %} aria-current="true" disabled{% endif %}>{{ code|upper }}</button>
-    {% endfor %}
-  </form> /
-  {{ block.super }}
+{# Top right: theme button and the account menu (a <details>, so it works without JS). Shown by @username: Django would show the e-mail address (our USERNAME_FIELD). #}
+{% block usertools %}
+{% load i18n %}
+{% if has_permission %}
+<div id="user-tools">
+  {% include "admin/color_theme_toggle.html" %}
+  <details class="user-menu kz-menu">
+    <summary aria-label="{% translate 'Hesap menüsü' %}">
+      {% include "admin/includes/kz_avatar.html" with u=user %}
+      <span class="kz-menu-caret" aria-hidden="true">▾</span>
+    </summary>
+    <div class="kz-menu-panel">
+      <div class="kz-menu-who">
+        {% include "admin/includes/kz_avatar.html" with u=user %}
+        <strong>@{{ user.username }}</strong>
+      </div>
+      {% if site_url %}<a class="kz-menu-item" href="{{ site_url }}"><span aria-hidden="true">🏠</span>{% translate 'View site' %}</a>{% endif %}
+      {% if user.has_usable_password %}<a class="kz-menu-item" href="{% url 'admin:password_change' %}"><span aria-hidden="true">🔑</span>{% translate 'Change password' %}</a>{% endif %}
+      <div class="kz-menu-lang">
+        <span><span aria-hidden="true">🌐</span>{% translate 'Dil' %}</span>
+        <form class="admin-lang" method="post" action="{% url 'admin:set_language' %}">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{{ request.get_full_path }}">
+          {% for code, name in admin_languages %}
+            <button type="submit" name="language" value="{{ code }}" lang="{{ code }}"
+                    title="{{ name }}"{% if code == admin_language %} aria-current="true" disabled{% endif %}>{{ code|upper }}</button>
+          {% endfor %}
+        </form>
+      </div>
+      <form id="logout-form" method="post" action="{% url 'admin:logout' %}">
+        {% csrf_token %}
+        <button type="submit" class="kz-menu-item kz-menu-danger"><span aria-hidden="true">🚪</span>{% translate 'Log out' %}</button>
+      </form>
+    </div>
+  </details>
+</div>
+{% endif %}
 {% endblock %}
 
 {% block nav-global %}{% endblock %}

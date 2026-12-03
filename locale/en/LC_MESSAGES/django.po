@@ -401,8 +401,8 @@ msgstr "Temporary ban"
 msgid "Geçici engelli"
 msgstr "Temporarily banned"
 
-msgid "Her satır şikâyet edilen bir içerik. İncele'ye basınca içeriği, yazanı ve şikâyetleri görür, ne yapacağına karar verirsin. Hiçbir şey kendiliğinden gizlenmez."
-msgstr "Each row is one reported item. Press Review to see the content, its author and the reports, then decide what to do. Nothing is hidden automatically."
+msgid "Her satır şikâyet edilen bir içerik. Satıra ya da İncele'ye basınca içeriği, yazanı ve şikâyetleri görür, ne yapacağına karar verirsin. Hiçbir şey kendiliğinden gizlenmez."
+msgstr "Each row is one reported item. Click the row or Review to see the content, its author and the reports, then decide what to do. Nothing is hidden automatically."
 
 msgid "Hesabı kalıcı kapat"
 msgstr "Close the account"

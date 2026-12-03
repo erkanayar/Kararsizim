@@ -430,3 +430,15 @@ a.kz-nav-item:hover .kz-nav-text strong { color: var(--link-fg); }
 }
 .kz-field textarea:focus { outline: 2px solid var(--primary); outline-offset: 1px; border-color: var(--primary); }
 .kz-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Whole-row click (report inbox, dashboard lists): the title link stretches over its row
+   ("stretched link"), so keyboard and screen readers still meet one plain link; buttons
+   in the row sit above it and keep their own target. */
+#content-main ul.kz-inbox li.kz-inbox-row, #content-main ul.kz-rows li.kz-row { position: relative; }
+#content-main a.kz-inbox-text::after, #content-main a.kz-row-title::after { content: ""; position: absolute; inset: 0; border-radius: inherit; }
+#content-main li.kz-inbox-row .kz-btn, #content-main li.kz-row .kz-btn { position: relative; z-index: 1; }
+#content-main ul.kz-inbox li.kz-inbox-row { cursor: pointer; transition: border-color .15s ease, transform .15s ease; }
+#content-main ul.kz-inbox li.kz-inbox-row:hover, #content-main ul.kz-inbox li.kz-inbox-row:focus-within { border-color: var(--primary); transform: translateY(-1px); }
+#content #content-main ul.kz-inbox li.kz-inbox-row:hover a.kz-inbox-text { color: var(--link-fg); }
+#content-main a.kz-inbox-text:focus-visible, #content-main a.kz-row-title:focus-visible { outline: none; }
+#content-main a.kz-inbox-text:focus-visible::after, #content-main a.kz-row-title:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; }

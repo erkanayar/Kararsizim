@@ -4,7 +4,11 @@
 {% block title %}{% if subtitle %}{{ subtitle }} | {% endif %}{{ title }} | {{ site_title }}{% endblock %}
 
 {% block extrastyle %}{{ block.super }}<link rel="stylesheet" href="{% asset 'css/admin.css' %}">{% endblock %}
-{% block extrahead %}{{ block.super }}{% include "partials/_icons.html" %}{% endblock %}
+{# The site's own confirm dialog on every admin page (never the browser's confirm box), and the list action buttons. #}
+{% block extrahead %}{{ block.super }}{% include "partials/_icons.html" %}
+<script src="{% asset 'js/confirm-dialog.js' %}" defer></script>
+<script src="{% asset 'js/admin-actions.js' %}" defer></script>
+{% endblock %}
 
 {% block branding %}
 <div id="site-name"><a href="{% url 'admin:index' %}"><img class="kz-logo" src="{% asset 'img/favicon.svg' %}" alt="" width="30" height="30">{{ site_header }}</a></div>

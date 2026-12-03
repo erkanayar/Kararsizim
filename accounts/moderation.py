@@ -17,24 +17,51 @@ REASON_MAX_LENGTH = 300  # User.moderation_reason
 # Suggested reason per report reason (polls.Report.REASONS), filled into the
 # reason box so the moderator can send it as is (user's decision). Shown to
 # the banned person on the login page, so it is addressed to them.
+# Pre-filled reason texts by report reason and by what was reported:
+# "yorum" (only comments), "anket" (only polls), None (both, or unknown).
 SUGGESTED_REASONS = {
-    "spam": "Spam veya reklam içerikli paylaşım yaptın.",
-    "hakaret": "Başka kullanıcılara hakaret veya taciz içeren paylaşım yaptın.",
-    "uygunsuz": "Uygunsuz içerik paylaştın.",
+    "spam": {
+        "yorum": "Spam veya reklam içerikli yorum yaptın.",
+        "anket": "Spam veya reklam içerikli anket açtın.",
+        None: "Spam veya reklam içerikli paylaşım yaptın.",
+    },
+    "hakaret": {
+        "yorum": "Başka kullanıcılara hakaret veya taciz içeren yorum yaptın.",
+        "anket": "Hakaret veya taciz içeren anket açtın.",
+        None: "Başka kullanıcılara hakaret veya taciz içeren paylaşım yaptın.",
+    },
+    "uygunsuz": {
+        "yorum": "Uygunsuz yorum yaptın.",
+        "anket": "Uygunsuz içerikli anket açtın.",
+        None: "Uygunsuz içerik paylaştın.",
+    },
 }
 GENERIC_REASON = "Kullanım koşullarına aykırı davrandın."
+GENERIC_REASONS = {
+    "yorum": "Kullanım koşullarına aykırı yorum yaptın.",
+    "anket": "Kullanım koşullarına aykırı anket açtın.",
+    None: GENERIC_REASON,
+}
 
 
 def can_moderate(actor, target):
     return target.pk != actor.pk and not (target.is_staff or target.is_superuser)
 
 
-def suggested_reason(report_reasons):
-    """Default text for the reason box: from the most common report reason."""
+def suggested_reason(report_reasons, kind=None):
+    """Default text for the reason box: from the most common report reason,
+    worded for what was reported (`kind`: "yorum", "anket" or None for both)."""
+    kind = kind if kind in ("yorum", "anket") else None
     counts = Counter(r for r in report_reasons if r in SUGGESTED_REASONS)
     if not counts:
-        return GENERIC_REASON
-    return SUGGESTED_REASONS[counts.most_common(1)[0][0]]
+        return GENERIC_REASONS[kind]
+    return SUGGESTED_REASONS[counts.most_common(1)[0][0]][kind]
+
+
+def kind_of(reports):
+    """"yorum" / "anket" when all (poll_id, comment_id) pairs are of one kind, else None."""
+    kinds = {"yorum" if comment_id else "anket" for _, comment_id in reports}
+    return kinds.pop() if len(kinds) == 1 else None
 
 
 def clean_reason(text):

@@ -1,0 +1,36 @@
+{% load i18n %}
+{# Change-list actions as buttons instead of Django's "choose an action" dropdown (user's request). #}
+{# Each button posts action=<name>; Django reads it with index=0. static/js/admin-actions.js asks first through confirm-dialog.js, naming how many rows are selected. Without JS the buttons simply submit. #}
+<div class="actions kz-actions-bar" data-total="{{ cl.result_count }}"
+     data-confirm-template="{% blocktranslate with n='__N__' %}Seçili {{ n }} kayıt için bu işlem uygulanacak.{% endblocktranslate %}">
+  {% block actions %}
+    <input type="hidden" name="index" value="{{ action_index|default:0 }}">
+    {# Django's actions.js looks this button up; it is never shown and sends no action. #}
+    <button type="submit" name="index" value="{{ action_index|default:0 }}" hidden tabindex="-1" aria-hidden="true"></button>
+    <span class="kz-actions-label">{% translate "Seçilenlere uygula:" %}</span>
+    <span class="kz-actions-buttons">
+    {% for value, label in action_form.fields.action.choices %}{% if value %}
+      {% if value == "delete_selected" %}
+        {# Django shows its own confirmation page for deletes. #}
+        <button type="submit" class="kz-btn kz-btn-sm kz-act kz-act-danger" name="action" value="{{ value }}">🗑 {% translate "Seçilenleri sil" %}</button>
+      {% else %}
+        <button type="submit" class="kz-btn kz-btn-sm kz-act{% if value == 'suspend' %} kz-act-danger{% endif %}" name="action" value="{{ value }}"
+                data-confirm-title="{{ label }}" data-confirm-ok="{% translate 'Evet, uygula' %}" data-confirm-cancel="{% translate 'Vazgeç' %}"
+                {% if value == 'suspend' %}data-confirm-tone="danger"{% endif %}>{{ label }}</button>
+      {% endif %}
+    {% endif %}{% endfor %}
+    </span>
+    {% block actions-counter %}
+    {% if actions_selection_counter %}
+        <span class="action-counter" data-actions-icnt="{{ cl.result_list|length }}" aria-live="polite" aria-atomic="true">{{ selection_note }}</span>
+        {% if cl.result_count != cl.result_list|length %}
+        <span class="all hidden">{{ selection_note_all }}</span>
+        <span class="question hidden">
+            <a role="button" href="#">{% blocktranslate with cl.result_count as total_count %}Select all {{ total_count }} {{ module_name }}{% endblocktranslate %}</a>
+        </span>
+        <span class="clear hidden"><a role="button" href="#">{% translate "Clear selection" %}</a></span>
+        {% endif %}
+    {% endif %}
+    {% endblock %}
+  {% endblock %}
+</div>

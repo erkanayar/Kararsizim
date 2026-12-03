@@ -75,6 +75,9 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
         extra = {}
         if target is not None:
             state, until = moderation.status(target)
+            reports = list(
+                Report.objects.filter(Q(poll__author=target) | Q(comment__author=target))
+                .values_list("reason", "poll_id", "comment_id"))
             extra = {
                 "mod_state": state,
                 "mod_until": until,
@@ -85,8 +88,7 @@ class CustomUserAdmin(VotesFollowOnDeleteMixin, UserAdmin):
                 "reason_max": moderation.REASON_MAX_LENGTH,
                 "mod_reason": target.moderation_reason,
                 "suggested_reason": moderation.suggested_reason(
-                    Report.objects.filter(Q(poll__author=target) | Q(comment__author=target))
-                    .values_list("reason", flat=True)),
+                    [r for r, _p, _c in reports], moderation.kind_of((p, c) for _r, p, c in reports)),
             }
         return super().change_view(request, object_id, form_url, {**extra, **(extra_context or {})})
 

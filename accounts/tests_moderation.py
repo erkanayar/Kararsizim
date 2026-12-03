@@ -125,9 +125,20 @@ class ReasonTests(TestCase):
 
     def test_suggestion_follows_the_most_common_report_reason(self):
         self.assertEqual(moderation.suggested_reason(["spam", "hakaret", "hakaret"]),
-                         moderation.SUGGESTED_REASONS["hakaret"])
+                         "Başka kullanıcılara hakaret veya taciz içeren paylaşım yaptın.")
         self.assertEqual(moderation.suggested_reason(["diger"]), moderation.GENERIC_REASON)
         self.assertEqual(moderation.suggested_reason([]), moderation.GENERIC_REASON)
+
+    def test_suggestion_names_what_was_reported(self):
+        self.assertEqual(moderation.suggested_reason(["uygunsuz"], "yorum"), "Uygunsuz yorum yaptın.")
+        self.assertEqual(moderation.suggested_reason(["uygunsuz"], "anket"), "Uygunsuz içerikli anket açtın.")
+        self.assertEqual(moderation.suggested_reason(["spam"], "yorum"), "Spam veya reklam içerikli yorum yaptın.")
+        self.assertEqual(moderation.suggested_reason(["diger"], "yorum"), "Kullanım koşullarına aykırı yorum yaptın.")
+        self.assertEqual(moderation.suggested_reason(["uygunsuz"], None), "Uygunsuz içerik paylaştın.")
+        self.assertEqual(moderation.kind_of([(None, 4), (None, 9)]), "yorum")
+        self.assertEqual(moderation.kind_of([(3, None)]), "anket")
+        self.assertIsNone(moderation.kind_of([(3, None), (None, 4)]))
+        self.assertIsNone(moderation.kind_of([]))
 
     def test_lift_and_expiry_clear_the_reason_but_closed_accounts_keep_it(self):
         lifted = make_user("acilan")

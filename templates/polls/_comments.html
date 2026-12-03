@@ -36,8 +36,8 @@
                 {% if c.can_delete or c.can_report %}
                   <div class="comment-actions">
                     {% if c.can_report %}
-                      {% url 'report_comment' c.pk as report_url %}
-                      {% include "polls/_report_form.html" with action=report_url what="yorumu" %}
+                      {% url 'report_comment' c.pk as report_url %}{% url 'withdraw_comment_report' c.pk as withdraw_url %}
+                      {% include "polls/_report_form.html" with action=report_url withdraw=withdraw_url reported=c.my_report what="yorumu" %}
                     {% endif %}
                     {% if c.can_delete %}
                       <form method="post" action="{% url 'comment_delete' c.pk %}" data-confirm="Yorum kalıcı olarak silinir. Bu işlem geri alınamaz." data-confirm-title="Yorumu sil?" data-confirm-ok="Sil" data-confirm-tone="danger">

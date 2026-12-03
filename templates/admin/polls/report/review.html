@@ -2,10 +2,6 @@
 {% load i18n %}
 {# Review page of one reported poll/comment (polls.admin.ReportAdmin.review_view). #}
 
-{% block extrahead %}{{ block.super }}
-<script src="{% asset 'js/confirm-dialog.js' %}" defer></script>
-{% endblock %}
-
 {% block bodyclass %}{{ block.super }} kz-page{% endblock %}
 
 {% block breadcrumbs %}

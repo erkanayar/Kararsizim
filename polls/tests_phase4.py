@@ -313,6 +313,59 @@ class ReportTests(TestCase):
         self.assertContains(page, self.poll_url)
         self.assertNotContains(page, self.comment_url)  # own comment
 
+    def test_reported_item_shows_bildirildi_and_can_be_withdrawn(self):
+        vote_for(self.reporter, self.poll)
+        self.client.force_login(self.reporter)
+        detail = reverse("poll_detail", args=[self.poll.pk])
+        withdraw_poll = reverse("withdraw_poll_report", args=[self.poll.pk])
+        withdraw_comment = reverse("withdraw_comment_report", args=[self.comment.pk])
+        page = self.client.get(detail)
+        self.assertNotContains(page, "Bildirildi")
+        self.assertNotContains(page, withdraw_poll)
+
+        self.client.post(self.poll_url, {"reason": "spam"})
+        page = self.client.get(detail)
+        self.assertContains(page, "✓ Bildirildi", count=1)  # the poll only, not the comment
+        self.assertContains(page, withdraw_poll)
+        self.assertNotContains(page, withdraw_comment)
+        self.assertContains(page, self.comment_url)  # comment can still be reported
+
+        resp = self.client.post(withdraw_poll, follow=True)
+        self.assertContains(resp, "Bildirimini geri çektin")
+        self.assertFalse(Report.objects.exists())
+        self.assertNotContains(self.client.get(detail), "Bildirildi")
+
+        self.client.post(self.comment_url, {"reason": "hakaret"})
+        self.assertContains(self.client.get(detail), withdraw_comment)
+        self.client.post(withdraw_comment)
+        self.assertFalse(Report.objects.exists())
+        # Reporting again after withdrawing works.
+        self.client.post(self.comment_url, {"reason": "spam"})
+        self.assertEqual(Report.objects.get().reason, "spam")
+
+    def test_withdraw_touches_only_own_report(self):
+        other = make_user("baska")
+        theirs = Report.objects.create(reporter=other, poll=self.poll, reason="spam")
+        Report.objects.create(reporter=other, comment=self.comment, reason="spam")
+        mine = Report.objects.create(reporter=self.reporter, poll=self.poll, reason="hakaret")
+        self.client.force_login(self.reporter)
+        self.client.post(reverse("withdraw_poll_report", args=[self.poll.pk]))
+        self.assertFalse(Report.objects.filter(pk=mine.pk).exists())
+        self.assertTrue(Report.objects.filter(pk=theirs.pk).exists())
+        resp = self.client.post(reverse("withdraw_comment_report", args=[self.comment.pk]), follow=True)
+        self.assertContains(resp, "bir bildirimin yok")
+        self.assertEqual(Report.objects.filter(reporter=other).count(), 2)
+
+    def test_withdraw_needs_login_post_and_existing_target(self):
+        Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")
+        url = reverse("withdraw_poll_report", args=[self.poll.pk])
+        self.assertIn(reverse("login"), self.client.post(url)["Location"])
+        self.client.force_login(self.reporter)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(reverse("withdraw_poll_report", args=[999])).status_code, 404)
+        self.assertEqual(self.client.post(reverse("withdraw_comment_report", args=[999])).status_code, 404)
+        self.assertEqual(Report.objects.count(), 1)
+
     def test_deleting_target_removes_reports(self):
         Report.objects.create(reporter=self.reporter, comment=self.comment, reason="spam")
         Report.objects.create(reporter=self.reporter, poll=self.poll, reason="spam")

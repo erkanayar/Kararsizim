@@ -61,8 +61,8 @@
     {% if compact and poll.comment_count %}<span class="comment-count" title="Yorum sayısı">💬 {{ poll.comment_count }}</span>{% endif %}
     <button type="button" class="share-btn" data-share-path="{% url 'poll_detail' poll.pk %}" hidden>🔗 Linki kopyala</button>
     {% if not compact and poll.can_report %}
-      {% url 'report_poll' poll.pk as report_url %}
-      {% include "polls/_report_form.html" with action=report_url what="anketi" %}
+      {% url 'report_poll' poll.pk as report_url %}{% url 'withdraw_poll_report' poll.pk as withdraw_url %}
+      {% include "polls/_report_form.html" with action=report_url withdraw=withdraw_url reported=poll.my_report what="anketi" %}
     {% endif %}
     {% if poll.is_owner %}
       <div class="owner-actions">

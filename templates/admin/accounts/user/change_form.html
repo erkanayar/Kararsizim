@@ -2,10 +2,6 @@
 {% load i18n %}
 {# User change page with a moderation box on top (accounts.admin.CustomUserAdmin.moderate_view). #}
 
-{% block extrahead %}{{ block.super }}
-<script src="{% asset 'js/confirm-dialog.js' %}" defer></script>
-{% endblock %}
-
 {% block content %}
 {% if mod_state %}
 <section class="kz-panel kz-modbox" id="kz-moderation">

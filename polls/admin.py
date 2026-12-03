@@ -343,7 +343,7 @@ class ReportAdmin(admin.ModelAdmin):
             "reason_max": moderation.REASON_MAX_LENGTH,
             # The reason box starts with a text matching the reports; the
             # moderator may keep it, edit it or write their own.
-            "suggested_reason": moderation.suggested_reason(r.reason for r in reports),
+            "suggested_reason": moderation.suggested_reason((r.reason for r in reports), kind),
             "site_url_target": reverse("poll_detail", args=[poll.pk])
                 + (f"#yorum-{target.pk}" if kind == "yorum" else ""),
             "user_admin_url": reverse("admin:accounts_user_change", args=[author.pk]),

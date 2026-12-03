@@ -155,11 +155,12 @@ class AdminTranslationTests(TestCase):
              "templates/admin/base_site.html", "templates/admin/kararsizim_index.html",
              "templates/admin/delete_confirmation.html", "templates/admin/accounts/user/change_form.html",
              "templates/admin/polls/report/inbox.html", "templates/admin/polls/report/review.html",
-             "templates/admin/includes/kz_account_decision.html"]
+             "templates/admin/includes/kz_account_decision.html", "templates/admin/actions.html"]
     STRING = r'"((?:[^"\\]|\\.)*)"'
 
     # Django's own English msgids used in our templates (Django translates them).
-    DJANGO_OWN = {"Home", "Added:", "Changed:", "Deleted:", "My actions", "None available", "Welcome,"}
+    DJANGO_OWN = {"Home", "Added:", "Changed:", "Deleted:", "My actions", "None available", "Welcome,",
+                  "Clear selection", "Select all %(total_count)s %(module_name)s"}
 
     def marked_strings(self, text):
         found = set(re.findall(r'\b_g?\(\s*' + self.STRING, text))
@@ -168,7 +169,7 @@ class AdminTranslationTests(TestCase):
         found |= set(re.findall(r"{%\s*translate\s+'([^']*)'", text)) - self.DJANGO_OWN
         for body in re.findall(r'{%\s*blocktranslate[^%]*%}(.*?){%\s*(?:plural|endblocktranslate)', text, re.S):
             found.add(re.sub(r'{{\s*(\w+)\s*}}', r'%(\1)s', body))
-        return found
+        return found - self.DJANGO_OWN
 
     def test_all_marked_strings_are_translated(self):
         catalog = parse_po(PO.read_text(encoding="utf-8"))
@@ -317,7 +318,7 @@ class UserAdminTests(AdminTestCase):
         target = make_user("hedef")
         Report.objects.create(reporter=self.admin, poll=make_poll(target), reason="spam")
         page = self.client.get(reverse("admin:accounts_user_change", args=[target.pk]))
-        self.assertContains(page, moderation.SUGGESTED_REASONS["spam"])
+        self.assertContains(page, "Spam veya reklam içerikli anket açtın.")  # only a poll was reported
         self.client.post(reverse("admin:accounts_user_moderate", args=[target.pk]),
                          {"action": "close", "reason": "Tekrarlanan spam."})
         target.refresh_from_db()
@@ -417,6 +418,20 @@ class PollAdminTests(AdminTestCase):
         action(self.client, self.url, "reopen", [poll])
         poll.refresh_from_db()
         self.assertIsNone(poll.ends_at)
+
+    def test_actions_are_buttons_with_the_site_dialog(self):
+        poll = make_poll(self.author, "Buton testi?")
+        page = self.client.get(self.url)
+        self.assertNotContains(page, '<select name="action"')
+        self.assertContains(page, 'name="action" value="close_now"')
+        self.assertContains(page, 'name="action" value="reopen"')
+        self.assertContains(page, 'data-confirm-title="Seçili anketleri şimdi kapat"')
+        self.assertContains(page, "js/admin-actions.js")
+        self.assertContains(page, "js/confirm-dialog.js")
+        # What a button sends (action + index, no dropdown) runs the action.
+        self.client.post(self.url, {"action": "close_now", "index": "0", "_selected_action": [poll.pk]})
+        poll.refresh_from_db()
+        self.assertTrue(poll.is_closed)
 
     def test_close_now_leaves_closed_polls_alone(self):
         ended = timezone.now() - timedelta(days=2)
@@ -704,7 +719,7 @@ class ReportAdminTests(AdminTestCase):
         Report.objects.create(reporter=self.admin, comment=self.comment, reason="hakaret")
         url = self.review("yorum", self.comment)
         page = self.client.get(url)
-        self.assertContains(page, moderation.SUGGESTED_REASONS["hakaret"])
+        self.assertContains(page, "Başka kullanıcılara hakaret veya taciz içeren yorum yaptın.")
         self.client.post(url, {"action": "ban", "days": "7", "reason": "Kendi yazdığım sebep."})
         self.author.refresh_from_db()
         self.assertEqual(self.author.moderation_reason, "Kendi yazdığım sebep.")

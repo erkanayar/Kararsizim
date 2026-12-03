@@ -442,3 +442,16 @@ a.kz-nav-item:hover .kz-nav-text strong { color: var(--link-fg); }
 #content #content-main ul.kz-inbox li.kz-inbox-row:hover a.kz-inbox-text { color: var(--link-fg); }
 #content-main a.kz-inbox-text:focus-visible, #content-main a.kz-row-title:focus-visible { outline: none; }
 #content-main a.kz-inbox-text:focus-visible::after, #content-main a.kz-row-title:focus-visible::after { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+/* ---- change-list actions as buttons (templates/admin/actions.html) ---- */
+#changelist .actions.kz-actions-bar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 14px;
+  background: var(--kz-surface); border: 1px solid var(--kz-border); border-bottom-color: var(--kz-border);
+}
+.kz-actions-label { font-size: .8125rem; font-weight: 650; color: var(--kz-muted); }
+.kz-actions-buttons { display: flex; flex-wrap: wrap; gap: 6px; }
+#changelist .actions .kz-act { font-size: .8125rem; padding: 6px 12px; height: auto; line-height: 1.3; margin: 0; }
+#changelist .actions .kz-act:hover { border-color: var(--primary); color: var(--link-fg); }
+#changelist .actions .kz-act-danger { color: var(--error-fg); }
+#changelist .actions .kz-act-danger:hover { background: var(--kz-danger-soft); border-color: var(--error-fg); color: var(--error-fg); }
+#changelist .actions.kz-actions-bar .action-counter { margin-left: auto; color: var(--kz-muted); font-size: .8125rem; }

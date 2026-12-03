@@ -685,3 +685,16 @@ msgstr "See accounts; ban, close or reopen them."
 
 msgid "Hatalı parola yüzünden kilitlenen IP'ler; erken aç."
 msgstr "IPs locked after wrong passwords; unlock early."
+
+# Change-list action buttons (templates/admin/actions.html).
+msgid "Seçili %(n)s kayıt için bu işlem uygulanacak."
+msgstr "This will be applied to the %(n)s selected rows."
+
+msgid "Seçilenlere uygula:"
+msgstr "Apply to selected:"
+
+msgid "Seçilenleri sil"
+msgstr "Delete selected"
+
+msgid "Evet, uygula"
+msgstr "Yes, apply"

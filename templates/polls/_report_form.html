@@ -1,4 +1,14 @@
-{# Needs: action (URL), what ("anketi" / "yorumu"), report_reasons. <details> works without JS. #}
+{# Needs: action (report URL), withdraw (withdraw URL), reported (bool: this visitor already reported it), what ("anketi" / "yorumu"), report_reasons. <details> works without JS. #}
+{% if reported %}
+<details class="report is-reported">
+  <summary class="link-action report-toggle" title="Bunu bildirdin">✓ Bildirildi</summary>
+  <form method="post" action="{{ withdraw }}" class="report-form">
+    {% csrf_token %}
+    <p class="report-note">Bu {{ what }} bildirdin, inceleyeceğiz. Yanlışlıkla bildirdiysen ya da fikrin değiştiyse geri çekebilirsin.</p>
+    <button type="submit" class="btn btn-small btn-soft">Bildirimi geri çek</button>
+  </form>
+</details>
+{% else %}
 <details class="report">
   <summary class="link-action report-toggle">Bildir</summary>
   <form method="post" action="{{ action }}" class="report-form">
@@ -12,3 +22,4 @@
     <button type="submit" class="btn btn-small">Bildir</button>
   </form>
 </details>
+{% endif %}

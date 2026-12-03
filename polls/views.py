@@ -294,10 +294,21 @@ def _render_detail(request, poll, comment_form=None, status=200):
     comments = []
     if poll.show_comments:
         comments = list(poll.comments.select_related("author"))
-        for c in comments:
-            c.can_delete = request.user.is_authenticated and request.user.id in (
-                c.author_id, poll.author_id)
-            c.can_report = request.user.is_authenticated and request.user.id != c.author_id
+    # What this visitor already reported here (one query), so the box reads
+    # "Bildirildi" and offers to withdraw instead of reporting again.
+    reported = set()
+    if request.user.is_authenticated and (poll.can_report or comments):
+        reported = set(
+            Report.objects.filter(reporter=request.user)
+            .filter(Q(poll=poll) | Q(comment__poll=poll))
+            .values_list("poll_id", "comment_id")
+        )
+    poll.my_report = (poll.pk, None) in reported
+    for c in comments:
+        c.can_delete = request.user.is_authenticated and request.user.id in (
+            c.author_id, poll.author_id)
+        c.can_report = request.user.is_authenticated and request.user.id != c.author_id
+        c.my_report = (None, c.pk) in reported
     # can_comment implies a logged-in user, so needs_email_verification exists.
     must_verify = poll.can_comment and request.user.needs_email_verification
     if comment_form is None and poll.can_comment and not must_verify:
@@ -391,6 +402,34 @@ def report_comment(request, pk):
     if not poll.show_comments or comment.author_id == request.user.id:
         raise PermissionDenied
     return _file_report(request, poll, comment=comment)
+
+
+def _withdraw_report(request, poll_id, **target):
+    """Delete the visitor's own report on `target`, if there is one.
+
+    Only ever touches rows with reporter=request.user, so nobody can withdraw
+    someone else's report; no visibility check is needed for that reason.
+    """
+    deleted, _ = Report.objects.filter(reporter=request.user, **target).delete()
+    if deleted:
+        messages.success(request, "Bildirimini geri çektin.")
+    else:
+        messages.info(request, "Bunun için bir bildirimin yok.")
+    return redirect("poll_detail", pk=poll_id)
+
+
+@require_POST
+@login_required
+def withdraw_poll_report(request, pk):
+    poll = get_object_or_404(Poll, pk=pk)
+    return _withdraw_report(request, poll.pk, poll=poll)
+
+
+@require_POST
+@login_required
+def withdraw_comment_report(request, pk):
+    comment = get_object_or_404(Comment, pk=pk)
+    return _withdraw_report(request, comment.poll_id, comment=comment)
 
 
 def _cooldown_minutes_left(user):
